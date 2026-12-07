@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OS de SAC</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#F6F5F3;font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#231B30;font-size:14px}
+button,input,select{font-family:inherit;font-size:13px;color:inherit}
+button{cursor:pointer}
+.wrap{max-width:1480px;margin:0 auto;padding:0 20px}
+.muted{color:#4B5563;font-size:12px}
+.btn{border:0;border-radius:8px;padding:9px 14px;min-height:38px;font-weight:600;background:#6D4199;color:#fff}
+.btn:hover{background:#4B2A73}.btn:disabled{opacity:.55;cursor:default}
+.btn.sec{background:#fff;color:#231B30;border:1px solid #DDD6E8;font-weight:500}.btn.sec:hover{background:#F6F2FA;border-color:#C9B8DE}
+.btn.sm{min-height:30px;padding:5px 10px;font-size:12px}
+.top{background:#fff;border-bottom:1px solid #ECE7F2}
+.top::before{content:'';display:block;height:4px;background:linear-gradient(90deg,#6D4199 0,#4B2A73 86%,#F15822 86%,#F15822 95%,#8FC640 95%)}
+.bar{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;padding:12px 0}
+.brand{display:flex;align-items:center;gap:12px}
+.brand .sep{width:1px;height:34px;background:#E3DCEC;flex:none}
+.brand b{display:block;font-family:'Bebas Neue',sans-serif;font-weight:400;font-size:24px;letter-spacing:.6px;line-height:1;color:#4B2A73}
+.acts{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#status{font-size:12px;color:#4B5563;max-width:520px}
+#status.err{color:#B42318;font-weight:600}
+.tabs{display:flex;flex-wrap:wrap;gap:2px}
+.tab{background:none;border:0;border-bottom:3px solid transparent;padding:11px 14px;font-size:14px;color:#5E5470;min-height:44px}
+.tab:hover{color:#4B2A73}.tab.on{border-color:#6D4199;color:#6D4199;font-weight:600}
+.tab .n{display:inline-block;margin-left:6px;font-size:11px;font-weight:700;background:#F1ECF7;color:#4B2A73;border-radius:999px;padding:1px 7px}
+.tab.on .n{background:#6D4199;color:#fff}
+.tabs .gap{flex:1}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0}
+.kpi{background:#fff;border:1px solid #ECE7F2;border-radius:16px;padding:12px 16px;text-align:left;cursor:pointer}
+.kpi:hover{border-color:#C9B8DE}.kpi.on{border-color:#6D4199;box-shadow:inset 0 3px 0 #6D4199}
+.kpi .cap{display:block;font-size:10.5px;line-height:1.3;color:#7A7287;text-transform:uppercase;letter-spacing:.3px}
+.kpi b{display:block;font-size:clamp(18px,1.8vw,24px);font-weight:800;margin:4px 0;color:#4B2A73;white-space:nowrap}
+.kpi.alert b{color:#C2410C}
+.kpi small{display:block;font-size:11.5px;color:#7A7287}
+.card{background:#fff;border:1px solid #ECE7F2;border-radius:16px;margin-bottom:16px;overflow:hidden}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;padding:12px;border-bottom:1px solid #E5E7EB}
+.tools .f{display:flex;flex-direction:column;gap:4px}
+.lbl{font-size:12px;color:#374151;font-weight:500}
+.inp,.sel{padding:8px 10px;border:1px solid #DDD6E8;border-radius:8px;background:#fff;min-height:36px}
+.inp:focus,.sel:focus{outline:2px solid #C9B8DE;border-color:#6D4199}
+.sel{max-width:220px}
+.tools .q{flex:1 1 220px}.tools .q .inp{width:100%}
+.ch{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid #EEF0F3;flex-wrap:wrap}
+.ch h3{margin:0;font-size:14px;font-weight:700}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th{font-size:12px;font-weight:700;color:#5E5470;background:#FAF8FC;text-align:left;padding:9px 10px;border-bottom:1px solid #E5E7EB;white-space:nowrap}
+td{padding:9px 10px;border-bottom:1px solid #EEF0F3;vertical-align:top;font-size:12.5px}
+tr.grp td{background:#FAF8FC;font-weight:700;color:#4B2A73}
+.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.nw{white-space:nowrap}
+.tag{display:inline-block;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:600;margin:1px 3px 1px 0;white-space:nowrap}
+.tag.o{background:#FFF1EA;color:#9A3412}.tag.g{background:#EEF7E3;color:#2F5A0E}.tag.p{background:#F1ECF7;color:#4B2A73}
+details summary{cursor:pointer;color:#6D4199;font-size:12px}
+pre.d{white-space:pre-wrap;font:12px/1.45 ui-monospace,Menlo,monospace;margin:6px 0 0;padding:8px;background:#F6F5F3;border-radius:8px;max-height:220px;overflow:auto}
+.empty{padding:28px;text-align:center;color:#7A7287}
+.row{display:flex;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid #EEF0F3;flex-wrap:wrap}
+.row .nm{flex:1 1 220px}
+.sw{display:inline-flex;gap:6px;align-items:center;cursor:pointer;font-size:12.5px}
+.save{font-size:12px;color:#6D4199;min-height:18px;padding:0 12px}
+.pad{padding:12px}
+.prog{height:3px;background:#ECE7F2;overflow:hidden}.prog i{display:block;height:100%;width:30%;background:#6D4199;animation:pr 1.2s infinite linear}
+@keyframes pr{from{margin-left:-30%}to{margin-left:100%}}
+@media(max-width:800px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding:8px 0;border-bottom:1px solid #EEF0F3}.stack td{border:0;padding:3px 10px}.stack td::before{content:attr(data-l)': ';color:#7A7287;font-weight:600}.stack td:empty{display:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+body.dim{background:#2E2836;color:#EEEAF4}
+body.dim .top,body.dim .card,body.dim .kpi{background:#3A3343;border-color:#4E4659}
+body.dim th,body.dim tr.grp td{background:#433B4D;color:#D9D1E6}
+body.dim td,body.dim .tools,body.dim .ch,body.dim .row{border-color:#4E4659}
+body.dim .btn.sec,body.dim .inp,body.dim .sel{background:#504959;color:#EEEAF4;border-color:#675E74}
+body.dim .muted,body.dim #status,body.dim .kpi .cap,body.dim .kpi small,body.dim .tab{color:#BDB4CB}
+body.dim .brand b,body.dim .kpi b{color:#D8C4F2}
+body.dim pre.d{background:#2E2836}
+</style>
+</head>
+<body>
+<div class="top"><div class="wrap">
+  <div class="bar">
+    <div class="brand"><b>OS de SAC</b><span class="sep"></span><span class="muted">Capital Fibra · OS abertas pela equipe do SAC no Hubsoft</span></div>
+    <div class="acts"><span id="status">Carregando…</span>
+      <button class="btn sec sm" id="btnDim" title="Modo escuro suave" aria-label="Modo escuro suave">☾</button>
+      <button class="btn sec" id="btnCopy">Copiar lista</button>
+      <button class="btn" id="btnLoad">Atualizar</button></div>
+  </div>
+  <nav class="tabs" id="tabs">
+    <button class="tab" data-v="todas">Todas<span class="n" id="cTodas">–</span></button>
+    <button class="tab" data-v="dup">Duplicadas<span class="n" id="cDup">–</span></button>
+    <button class="tab" data-v="tpl">Fora do template<span class="n" id="cTpl">–</span></button>
+    <button class="tab" data-v="old">Abertas há muito tempo<span class="n" id="cOld">–</span></button>
+    <button class="tab" data-v="tec">Técnico é do SAC<span class="n" id="cTec">–</span></button>
+    <span class="gap"></span>
+    <button class="tab" data-v="tipos">Tipos de OS</button>
+    <button class="tab" data-v="equipe">Equipe SAC</button>
+    <button class="tab" data-v="regras">Regras</button>
+  </nav>
+</div><div class="prog" id="prog" hidden><i></i></div></div>
+
+<main class="wrap">
+  <section class="kpis" id="kpis">
+    <button class="kpi" data-v="dup"><span class="cap">Duplicadas</span><b id="kDup">–</b><small id="sDup">clientes com 2+ OS em menos de 48h</small></button>
+    <button class="kpi" data-v="tpl"><span class="cap">Fora do template</span><b id="kTpl">–</b><small>campos vazios ou endereço incompleto</small></button>
+    <button class="kpi" data-v="old"><span class="cap">Abertas há muito tempo</span><b id="kOld">–</b><small id="sOld">mais de 7 dias</small></button>
+    <button class="kpi" data-v="tec"><span class="cap">Técnico é do SAC</span><b id="kTec">–</b><small>atendente como técnico</small></button>
+  </section>
+  <section class="card" id="filtros">
+    <div class="tools">
+      <div class="f"><span class="lbl">Aberta por</span><select class="sel" id="fAt"><option value="">Toda a equipe</option></select></div>
+      <div class="f"><span class="lbl">Tipo de OS</span><select class="sel" id="fTipo"><option value="">Todos</option></select></div>
+      <div class="f"><span class="lbl">Status</span><select class="sel" id="fSt"><option value="">Todos</option></select></div>
+      <div class="f"><span class="lbl">Técnico</span><select class="sel" id="fTec"><option value="">Todos</option></select></div>
+      <div class="f"><span class="lbl">Cadastrada de</span><input class="inp" type="date" id="fDe"></div>
+      <div class="f"><span class="lbl">até</span><input class="inp" type="date" id="fAte"></div>
+      <div class="f q"><span class="lbl">Buscar</span><input class="inp" type="search" id="fQ" placeholder="Número da OS, cliente, descrição…"></div>
+      <button class="btn sec" id="btnLimpar">Limpar filtros</button>
+    </div>
+    <div id="view"></div>
+  </section>
+  <p class="muted" style="margin:0 0 24px">Mostra só as OS abertas pelas pessoas ativas na aba Equipe SAC. Os dados vêm da API do Hubsoft e ficam guardados por 10 minutos.</p>
+</main>
+
+<script>
+{
+const TPLS={
+  instabilidade:{n:'Instabilidade',f:['protocolo','referencia','contato','descricao']},
+  voip:{n:'Reconfiguração VoIP',f:['protocolo','contato','motivo']},
+  troca:{n:'Troca de equipamento',f:['protocolo','referencia','contato','equipamento','motivo']},
+  comodo:{n:'Mudança de cômodo',f:['retirado','instalado','valor','pagamento','trocaModem','protocolo','referencia','contato']},
+  cabo:{n:'Entrega de cabo',f:['protocolo','referencia','contato','material','motivo']},
+  semconexao:{n:'Sem conexão',f:['contato','protocolo','descricao']}
+};
+const FIELDS={
+  protocolo:['Protocolo','protocolo'],
+  contato:['Contato','contato, telefone, fone, celular, whatsapp'],
+  referencia:['Ponto de referência','ponto de refer, referencia, localizacao'],
+  descricao:['Descrição do problema','descricao, problema, relato'],
+  motivo:['Motivo','motivo'],
+  equipamento:['Equipamento atual','equipamento, modem atual'],
+  retirado:['Será retirado','retirad'],
+  instalado:['Será instalado','instalad'],
+  valor:['Valor cobrado','valor'],
+  pagamento:['Forma de pagamento','pagamento'],
+  trocaModem:['Troca de modem?','troca de modem, troca modem'],
+  material:['Material','material']
+};
+let cfg={sac:[],tipos:{},diasAberta:7,horasDup:48,diasDup:30,sin:{}};
+let ALL=[],loaded=false,view='todas',lastRows=[];
+const F={at:'',tipo:'',st:'',tec:'',de:'',ate:'',q:''};
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
+const semPref=s=>norm(s).replace(/^[a-z]{2,5}\s*-\s*/,'');
+const pd=s=>s?new Date(s):null;
+const fd=d=>d&&!isNaN(d)?d.toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
+const st=(t,err)=>{$('status').textContent=t;$('status').className=err?'err':''};
+
+/* ---------- equipe ---------- */
+const ativos=()=>cfg.sac.filter(s=>s.ativo).map(s=>semPref(s.nome));
+function membro(nome,lista){const n=semPref(nome);if(!n)return '';
+  const L=lista||cfg.sac.filter(s=>s.ativo);
+  for(const s of L){const m=semPref(s.nome);if(n===m||(m.length>=8&&n.includes(m))||(n.length>=8&&m.includes(n)))return s.nome}
+  return ''}
+const doSac=o=>!!membro(o.abertoPor);
+
+/* ---------- template ---------- */
+const kw=k=>(cfg.sin[k]??FIELDS[k][1]).split(',').map(norm).filter(Boolean);
+function guess(t){t=norm(t);
+  if(/sem conex|falta de conex|\blos\b/.test(t))return 'semconexao';
+  if(/instabil|lentid/.test(t))return 'instabilidade';
+  if(/voip|telefon/.test(t)&&/reconf/.test(t))return 'voip';
+  if(/comodo/.test(t))return 'comodo';
+  if(/cabo/.test(t))return 'cabo';
+  if(/troca/.test(t)&&/equip|modem|onu|ont|roteador/.test(t))return 'troca';
+  return '';}
+const tplOf=t=>t in cfg.tipos?cfg.tipos[t]:guess(t);
+function fieldVal(lines,keys,every){
+  for(let i=0;i<lines.length;i++){const L=lines[i],ix=L.indexOf(':');if(ix<0)continue;
+    const lab=norm(L.slice(0,ix).replace(/[^\p{L}\p{N}\s?]/gu,' '));
+    if(!keys.some(k=>lab.includes(k)))continue;
+    let v=L.slice(ix+1).trim();
+    if(!v.replace(/[\s\-–—_.:|()\[\]x]/gi,'')){
+      const nx=(lines[i+1]||'').trim(),j=nx.indexOf(':'),nl=j>=0?norm(nx.slice(0,j)):'';
+      if(nx&&!(j>=0&&every.some(k=>nl.includes(k))))v=nx;}
+    if(v.replace(/[\s\-–—_.:|()\[\]]/g,''))return v;
+    return null;}
+  return undefined;}
+function addr(txt){
+  const t=txt.replace(/https?:\/\/\S+/g,' ');
+  const cep=/cep\D{0,4}\d{5}-?\d{3}/i.test(t)||/(^|[^\d-])\d{5}-\d{3}(?![\d-])/.test(t)||/(^|\D)\d{8}(?!\d)/.test(t.replace(/(\d{2})?9?\d{4}-?\d{4}/g,m=>m.length>=10?'':m));
+  const m=t.match(/(^|[\s:,])(rua|r\.|av\.?|avenida|travessa|tv\.|rodovia|rod\.|estrada|alameda|al\.|servid[aã]o|pra[cç]a|marginal)\s+[^\n]*/i);
+  const rua=!!m;let num=false;
+  if(m){const s=m[0].replace(/cep\D{0,4}\d{5}-?\d{3}/i,'').replace(/\d{5}-?\d{3}/,'');num=/\b(n[º°o.]?\s*)?\d{1,5}\b|\bs\/?n\b/i.test(s.slice(m[2].length+1))}
+  const loc=/maps\.app\.goo\.gl|google\.[a-z.]+\/maps|-?\d{1,2}\.\d{4,}\s*,\s*-?\d{1,3}\.\d{4,}/i.test(txt);
+  return{rua,num,cep,loc};}
+function checkTpl(o){
+  const k=tplOf(o.tipo);if(!k||!TPLS[k])return null;
+  const txt=o.desc||'',lines=txt.split(/\r?\n/),every=Object.keys(FIELDS).flatMap(kw),miss=[];
+  for(const f of TPLS[k].f){const v=fieldVal(lines,kw(f),every);if(v===undefined)miss.push(FIELDS[f][0]+' ausente');else if(v===null)miss.push(FIELDS[f][0]+' vazio');}
+  const a=addr(txt);
+  if(!a.rua)miss.push('Endereço sem rua');if(!a.num&&a.rua)miss.push('Endereço sem número');if(!a.cep)miss.push('Endereço sem CEP');
+  return{k,miss,loc:a.loc};}
+
+/* ---------- filtros ---------- */
+function base(){return ALL.filter(doSac)}
+function filtrar(L){
+  const de=F.de?new Date(F.de+'T00:00:00'):null,ate=F.ate?new Date(F.ate+'T23:59:59'):null,q=norm(F.q);
+  return L.filter(o=>{
+    if(F.at&&membro(o.abertoPor)!==F.at)return false;
+    if(F.tipo&&o.tipo!==F.tipo)return false;
+    if(F.st&&o.status!==F.st)return false;
+    if(F.tec&&!o.tecnicos.includes(F.tec))return false;
+    const d=pd(o.cad);if(de&&d<de)return false;if(ate&&d>ate)return false;
+    if(q&&!norm([o.numero,o.cliCod,o.cliNome,o.tipo,o.desc,o.abertoPor,o.tecnicos.join(' ')].join(' ')).includes(q))return false;
+    return true})}
+function opcoes(){
+  const B=base(),uniq=a=>[...new Set(a.filter(Boolean))].sort((x,y)=>x.localeCompare(y,'pt'));
+  const fill=(id,vals,first,cur)=>{$(id).innerHTML=`<option value="">${first}</option>`+vals.map(v=>`<option${v===cur?' selected':''}>${esc(v)}</option>`).join('')};
+  fill('fAt',uniq(B.map(o=>membro(o.abertoPor))),'Toda a equipe',F.at);
+  fill('fTipo',uniq(B.map(o=>o.tipo)),'Todos',F.tipo);
+  fill('fSt',uniq(B.map(o=>o.status)),'Todos',F.st);
+  fill('fTec',uniq(B.flatMap(o=>o.tecnicos)),'Todos',F.tec);}
+
+/* ---------- análises ---------- */
+function anDup(L){const H=cfg.horasDup*3600e3,lim=Date.now()-cfg.diasDup*864e5,by={};
+  L.forEach(o=>{if(o.cliCod&&pd(o.cad)>=lim)(by[o.cliCod]??=[]).push(o)});
+  const out=[];
+  for(const k in by){const l=by[k].sort((a,b)=>pd(a.cad)-pd(b.cad)),flag=new Set();let minh=Infinity;
+    for(let i=1;i<l.length;i++){const d=pd(l[i].cad)-pd(l[i-1].cad);if(d<H){flag.add(l[i]);flag.add(l[i-1]);minh=Math.min(minh,d)}}
+    if(flag.size)out.push({cod:k,nome:l[0].cliNome,os:l.filter(x=>flag.has(x)),h:minh/3600e3})}
+  return out.sort((a,b)=>a.h-b.h)}
+const anTpl=L=>L.map(o=>({o,c:checkTpl(o)})).filter(x=>x.c&&x.c.miss.length);
+const anOld=L=>{const lim=Date.now()-cfg.diasAberta*864e5;return L.filter(o=>pd(o.cad)<lim).sort((a,b)=>pd(a.cad)-pd(b.cad))};
+const anTec=L=>L.filter(o=>o.tecnicos.some(t=>membro(t)));
+
+/* ---------- render ---------- */
+const tecs=o=>esc(o.tecnicos.join(', '));
+const osTd=o=>`<td class="nw"><b>${esc(o.numero)}</b></td><td>${esc(o.tipo)}</td>`;
+const cliTd=o=>`<td>${esc(o.cliNome)}<div class="muted">${esc(o.cliCod)}</div></td>`;
+const desc=o=>`<details><summary>Ver descrição</summary><pre class="d">${esc(o.desc||'(sem descrição)')}</pre></details>`;
+const tabela=(head,rows)=>rows?`<div class="scroll"><table class="stack"><thead><tr>${head.map(h=>`<th${h.startsWith('#')?' class="num"':''}>${esc(h.replace('#',''))}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="empty">Nenhuma OS encontrada com esses filtros.</div>';
+const cab=(t,extra)=>`<div class="ch"><h3>${t}</h3><span class="muted">${extra||''}</span></div>`;
+
+function render(){
+  for(const b of document.querySelectorAll('.tab,.kpi'))b.classList.toggle('on',b.dataset.v===view);
+  $('sOld').textContent=`mais de ${cfg.diasAberta} dias`;$('sDup').textContent=`clientes com 2+ OS em menos de ${cfg.horasDup}h`;
+  const cfgView=['tipos','equipe','regras'].includes(view);
+  $('filtros').querySelector('.tools').hidden=cfgView;
+  if(cfgView)return renderCfg();
+  if(!loaded){$('view').innerHTML='<div class="empty">Carregando as OS do Hubsoft…</div>';return}
+  const L=filtrar(base()),D=anDup(L),T=anTpl(L),O=anOld(L),C=anTec(L);
+  $('cTodas').textContent=L.length;$('cDup').textContent=$('kDup').textContent=D.length;$('cTpl').textContent=$('kTpl').textContent=T.length;
+  $('cOld').textContent=$('kOld').textContent=O.length;$('cTec').textContent=$('kTec').textContent=C.length;
+  document.querySelector('.kpi[data-v=dup]').classList.toggle('alert',D.length>0);
+  let h='';
+  if(view==='todas'){
+    lastRows=[['OS','Tipo','Cliente','Código','Status','Cadastrada','Aberta por','Técnico']];
+    h=cab('Todas as OS abertas pelo SAC',`${L.length} OS`)+tabela(['OS','Tipo','Cliente','Status','Cadastrada','Aberta por','Técnico'],L.slice().sort((a,b)=>pd(b.cad)-pd(a.cad)).map(o=>{lastRows.push([o.numero,o.tipo,o.cliNome,o.cliCod,o.status,fd(pd(o.cad)),membro(o.abertoPor),o.tecnicos.join(', ')]);
+      return `<tr>${osTd(o)}${cliTd(o)}<td>${esc(o.status)}</td><td class="nw">${fd(pd(o.cad))}</td><td>${esc(membro(o.abertoPor))}</td><td>${tecs(o)}</td></tr>`}).join(''));
+  }else if(view==='dup'){
+    lastRows=[['Código','Cliente','OS','Tipo','Cadastrada','Aberta por','Status']];
+    h=cab('Clientes com 2 ou mais OS em menos de '+cfg.horasDup+'h',`cadastradas nos últimos ${cfg.diasDup} dias`)+tabela(['OS','Tipo','Status','Cadastrada','Aberta por','Técnico'],D.map(g=>`<tr class="grp"><td colspan="6">${esc(g.nome)} · código ${esc(g.cod)} <span class="tag o">${g.os.length} OS · ${g.h<1?Math.round(g.h*60)+' min':g.h.toFixed(1)+' h'} entre elas</span></td></tr>`+g.os.map(o=>{lastRows.push([g.cod,g.nome,o.numero,o.tipo,fd(pd(o.cad)),membro(o.abertoPor),o.status]);
+      return `<tr>${osTd(o)}<td>${esc(o.status)}</td><td class="nw">${fd(pd(o.cad))}</td><td>${esc(membro(o.abertoPor))}</td><td>${tecs(o)}</td></tr>`}).join('')).join(''));
+  }else if(view==='tpl'){
+    lastRows=[['OS','Tipo','Template','Faltando','Cadastrada','Aberta por']];
+    h=cab('OS fora do template','vale o conteúdo, não o texto exato; endereço precisa de rua, número e CEP')+tabela(['OS','Tipo','O que falta','Cadastrada','Aberta por'],T.map(({o,c})=>{lastRows.push([o.numero,o.tipo,TPLS[c.k].n,c.miss.join('; '),fd(pd(o.cad)),membro(o.abertoPor)]);
+      return `<tr>${osTd(o)}<td>${c.miss.map(m=>`<span class="tag o">${esc(m)}</span>`).join('')}${c.loc?'<span class="tag g">com localização</span>':''}${desc(o)}</td><td class="nw">${fd(pd(o.cad))}</td><td>${esc(membro(o.abertoPor))}</td></tr>`}).join(''));
+  }else if(view==='old'){
+    lastRows=[['OS','Tipo','Cliente','Status','Cadastrada','Dias aberta','Aberta por','Técnico']];
+    h=cab(`OS abertas há mais de ${cfg.diasAberta} dias`,'mais antigas primeiro')+tabela(['OS','Tipo','Cliente','Status','#Dias','Cadastrada','Aberta por','Técnico'],O.map(o=>{const d=Math.floor((Date.now()-pd(o.cad))/864e5);lastRows.push([o.numero,o.tipo,o.cliNome,o.status,fd(pd(o.cad)),d,membro(o.abertoPor),o.tecnicos.join(', ')]);
+      return `<tr>${osTd(o)}${cliTd(o)}<td>${esc(o.status)}</td><td class="num"><b>${d}</b></td><td class="nw">${fd(pd(o.cad))}</td><td>${esc(membro(o.abertoPor))}</td><td>${tecs(o)}</td></tr>`}).join(''));
+  }else if(view==='tec'){
+    lastRows=[['OS','Tipo','Técnico','Status','Cadastrada','Aberta por']];
+    h=cab('OS com atendente do SAC como técnico')+tabela(['OS','Tipo','Técnico','Status','Cadastrada','Aberta por'],C.map(o=>{lastRows.push([o.numero,o.tipo,o.tecnicos.join(', '),o.status,fd(pd(o.cad)),membro(o.abertoPor)]);
+      return `<tr>${osTd(o)}<td><span class="tag p">${tecs(o)}</span></td><td>${esc(o.status)}</td><td class="nw">${fd(pd(o.cad))}</td><td>${esc(membro(o.abertoPor))}</td></tr>`}).join(''));
+  }
+  $('view').innerHTML=h;
+}
+
+function renderCfg(){
+  let h='';lastRows=[];
+  if(view==='tipos'){
+    const cnt={};base().forEach(o=>cnt[o.tipo]=(cnt[o.tipo]||0)+1);for(const t in cfg.tipos)cnt[t]??=0;
+    const ks=Object.keys(cnt).sort((a,b)=>a.localeCompare(b,'pt'));
+    lastRows=[['Tipo de OS','OS do SAC','Template']].concat(ks.map(t=>[t,cnt[t],TPLS[tplOf(t)]?.n||'Não conferir']));
+    h=cab('Tipos de OS','escolha qual template cada tipo segue')+'<div class="save" id="sv"></div>'+(ks.length?tabela(['Tipo de OS','#OS do SAC','Template'],ks.map(t=>{const cur=t in cfg.tipos?cfg.tipos[t]:null,g=guess(t);
+      return `<tr><td>${esc(t)}${cur===null&&g?' <span class="tag g">sugerido</span>':''}</td><td class="num">${cnt[t]}</td><td><select class="sel" data-tipo="${esc(t)}"><option value="">Não conferir</option>${Object.entries(TPLS).map(([k,v])=>`<option value="${k}"${(cur??g)===k?' selected':''}>${v.n}</option>`).join('')}</select></td></tr>`}).join('')):'<div class="empty">Carregue as OS para listar os tipos.</div>');
+  }else if(view==='equipe'){
+    lastRows=[['Nome','Ativo']].concat(cfg.sac.map(s=>[s.nome,s.ativo?'sim':'não']));
+    h=cab('Equipe do SAC','só as pessoas ativas entram no painel')+'<div class="save" id="sv"></div>'+
+      `<form class="row" id="addF"><input class="inp nm" id="addN" placeholder="Nome como aparece no Hubsoft"><button class="btn">Adicionar</button></form>`+
+      cfg.sac.map((s,i)=>`<div class="row"><span class="nm">${esc(s.nome)}</span><label class="sw"><input type="checkbox" data-i="${i}" ${s.ativo?'checked':''}> Ativo</label><button class="btn sec sm" data-del="${i}">Remover</button></div>`).join('');
+    if(loaded){const todos=cfg.sac,seen={};ALL.forEach(o=>{if(o.abertoPor&&!membro(o.abertoPor,todos))seen[o.abertoPor]=(seen[o.abertoPor]||0)+1});
+      const ks=Object.keys(seen).sort((a,b)=>seen[b]-seen[a]);
+      if(ks.length)h+=cab('Outras pessoas que abriram OS','adicione se fizerem parte do SAC')+ks.map(n=>`<div class="row"><span class="nm">${esc(n)} <span class="muted">· ${seen[n]} OS</span></span><button class="btn sec sm" data-add="${esc(n)}">Adicionar ao SAC</button></div>`).join('');}
+  }else{
+    h=cab('Regras')+'<div class="save" id="sv"></div><div class="tools" style="border:0">'+
+      `<div class="f"><span class="lbl">Abertas há mais de (dias)</span><input class="inp" type="number" min="1" id="rDias" value="${cfg.diasAberta}"></div>`+
+      `<div class="f"><span class="lbl">Duplicada se o intervalo for menor que (horas)</span><input class="inp" type="number" min="1" id="rHoras" value="${cfg.horasDup}"></div>`+
+      `<div class="f"><span class="lbl">Procurar duplicadas nos últimos (dias)</span><input class="inp" type="number" min="1" id="rDup" value="${cfg.diasDup}"></div></div>`+
+      cab('Palavras aceitas em cada campo','separe por vírgula')+tabela(['Campo','Palavras'],Object.entries(FIELDS).map(([k,v])=>`<tr><td class="nw">${v[0]}</td><td><input class="inp" style="width:100%" data-sin="${k}" value="${esc(cfg.sin[k]??v[1])}"></td></tr>`).join(''))+
+      cab('Templates')+tabela(['Template','Campos exigidos'],Object.values(TPLS).map(t=>`<tr><td class="nw">${t.n}</td><td>${t.f.map(f=>FIELDS[f][0]).join(', ')}, endereço completo</td></tr>`).join(''));
+  }
+  $('view').innerHTML=h;
+}
+
+/* ---------- salvar ---------- */
+let saveT;const sv=t=>{const e=$('sv');if(e)e.textContent=t};
+function save(){render();clearTimeout(saveT);saveT=setTimeout(()=>{sv('Salvando…');
+  google.script.run.withSuccessHandler(()=>sv('Salvo.')).withFailureHandler(e=>sv('Não foi possível salvar: '+(e&&e.message||e))).salvarConfig(JSON.parse(JSON.stringify(cfg)))},600)}
+
+/* ---------- carga ---------- */
+function load(forcar){
+  $('btnLoad').disabled=true;$('prog').hidden=false;
+  st(forcar?'Buscando no Hubsoft…':'Carregando…');
+  google.script.run.withSuccessHandler(d=>{
+    ALL=(d.os||[]).map(o=>Object.assign(o,{tecnicos:o.tecnicos||[]}));loaded=true;$('btnLoad').disabled=false;$('prog').hidden=true;
+    const n=base().length,sem=ALL.filter(o=>!o.abertoPor).length;
+    st(`${n} OS do SAC · atualizado ${fd(new Date(d.geradoEm))}`+(sem?` · ${sem} OS sem quem abriu`:'')+((d.avisos||[]).length?' · '+d.avisos.join(' '):''),(d.avisos||[]).length>0);
+    opcoes();render()})
+  .withFailureHandler(e=>{$('btnLoad').disabled=false;$('prog').hidden=true;st('Falha ao buscar no Hubsoft: '+(e&&e.message||e),true)})
+  .carregarDados(!!forcar);
+}
+
+/* ---------- eventos ---------- */
+document.addEventListener('click',e=>{
+  const t=e.target.closest('.tab,.kpi');if(t){view=t.dataset.v;render();return}
+  const d=e.target.closest('[data-del]');if(d){cfg.sac.splice(+d.dataset.del,1);save();opcoes();return}
+  const a=e.target.closest('[data-add]');if(a){cfg.sac.push({nome:a.dataset.add,ativo:true});save();opcoes();return}});
+document.addEventListener('change',e=>{const t=e.target;
+  if(t.dataset.tipo!==undefined){cfg.tipos[t.dataset.tipo]=t.value;save()}
+  else if(t.dataset.i!==undefined){cfg.sac[+t.dataset.i].ativo=t.checked;save();opcoes()}
+  else if(t.dataset.sin){cfg.sin[t.dataset.sin]=t.value;save()}
+  else if(t.id==='rDias'){cfg.diasAberta=Math.max(1,+t.value||7);save()}
+  else if(t.id==='rHoras'){cfg.horasDup=Math.max(1,+t.value||48);save()}
+  else if(t.id==='rDup'){cfg.diasDup=Math.max(1,+t.value||30);save()}
+  else if(t.id==='fAt'){F.at=t.value;render()}else if(t.id==='fTipo'){F.tipo=t.value;render()}
+  else if(t.id==='fSt'){F.st=t.value;render()}else if(t.id==='fTec'){F.tec=t.value;render()}
+  else if(t.id==='fDe'){F.de=t.value;render()}else if(t.id==='fAte'){F.ate=t.value;render()}});
+let qT;$('fQ').addEventListener('input',e=>{clearTimeout(qT);qT=setTimeout(()=>{F.q=e.target.value;render()},250)});
+document.addEventListener('submit',e=>{if(e.target.id==='addF'){e.preventDefault();const n=$('addN').value.trim();if(n&&!cfg.sac.some(s=>norm(s.nome)===norm(n))){cfg.sac.push({nome:n,ativo:true});save();opcoes()}}});
+$('btnLimpar').addEventListener('click',()=>{Object.keys(F).forEach(k=>F[k]='');['fDe','fAte','fQ'].forEach(id=>$(id).value='');opcoes();render()});
+$('btnLoad').addEventListener('click',()=>load(true));
+$('btnDim').addEventListener('click',()=>{document.body.classList.toggle('dim');try{localStorage.setItem('osSacDim',document.body.classList.contains('dim')?'1':'')}catch{}});
+try{if(localStorage.getItem('osSacDim'))document.body.classList.add('dim')}catch{}
+$('btnCopy').addEventListener('click',async()=>{
+  if(!lastRows.length){st('Nada para copiar nesta aba.');return}
+  const tsv=lastRows.map(r=>r.map(c=>String(c??'').replace(/[\t\n\r]+/g,' ')).join('\t')).join('\n');
+  const ok=()=>st(`${lastRows.length-1} linhas copiadas. Cole numa planilha.`);
+  try{await navigator.clipboard.writeText(tsv);ok()}catch{const ta=document.createElement('textarea');ta.value=tsv;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();let r=false;try{r=document.execCommand('copy')}catch{}ta.remove();r?ok():st('O navegador não permitiu copiar.',true)}});
+
+render();
+google.script.run.withSuccessHandler(v=>{if(v&&v.sac)cfg=Object.assign(cfg,v);render();load(false)}).withFailureHandler(()=>load(false)).obterConfig();
+}
+</script>
+</body>
+</html>
