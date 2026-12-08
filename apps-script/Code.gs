@@ -158,13 +158,13 @@ function buscarOsAbertas_() {
 /** Dados para a página. Em cache por 10 minutos; forcar=true busca de novo. */
 function carregarDados(forcar) {
   const inicio = Date.now(), cache = CacheService.getScriptCache();
-  if (!forcar) { const c = lerCache_(cache, 'dados_os_v2'); if (c) return c; }
+  if (!forcar) { const c = lerCache_(cache, 'dados_os_v3'); if (c) return c; }
 
   const os = buscarOsAbertas_().map(o => {
     const c = cliente_(o);
     return {
       id: o.id_ordem_servico, numero: String(o.numero || ''), tipo: o.tipo || '', status: o.status || '',
-      cad: iso_(pd_(o.data_cadastro)), prog: iso_(pd_(o.data_inicio_programado)), desc: o.descricao_abertura || '',
+      cad: iso_(pd_(o.data_cadastro)), prog: iso_(pd_(o.data_inicio_programado)), desc: o.descricao_abertura || '', descServ: o.descricao_servico || '',
       cliId: c.id, cliCod: c.cod, cliNome: c.nome, tecnicos: tecs_(o.tecnicos), protocolo: (o.atendimento && o.atendimento.protocolo) || '', abertoPor: ''
     };
   });
@@ -199,7 +199,7 @@ function carregarDados(forcar) {
   os.forEach(o => { const i = mapa.m[o.id]; if (i != null) o.abertoPor = mapa.n[i]; });
 
   const dados = { os: os, geradoEm: iso_(new Date()), avisos: avisos };
-  if (!avisos.length) gravarCache_(cache, 'dados_os_v2', dados, 600);
+  if (!avisos.length) gravarCache_(cache, 'dados_os_v3', dados, 600);
   return dados;
 }
 

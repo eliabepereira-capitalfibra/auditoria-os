@@ -221,7 +221,7 @@ const VALIDA={
 };
 function checkTpl(o){
   const k=tplOf(o.tipo);if(!k||!TPLS[k])return null;
-  const txt=o.desc||'',lines=txt.split(/\r?\n/),every=Object.keys(FIELDS).flatMap(kw),miss=[];let ok=0,protoOk=true;
+  const txt=o.descServ||o.desc||'',lines=txt.split(/\r?\n/),every=Object.keys(FIELDS).flatMap(kw),miss=[];let ok=0,protoOk=true;
   for(const f of TPLS[k].f){
     let v=fieldVal(lines,kw(f),every),r;
     if(f==='localizacao'&&(MAPS.test(txt)||coordOk(txt.replace(/https?:\/\/\S+/g,' '))))r=true;   // vale em qualquer ponto do texto
@@ -241,7 +241,7 @@ function filtrar(L){
     if(F.st&&o.status!==F.st)return false;
     if(F.tec&&!o.tecnicos.includes(F.tec))return false;
     const d=pd(o.cad);if(de&&d<de)return false;if(ate&&d>ate)return false;
-    if(q&&!norm([o.numero,o.cliId,o.cliCod,o.cliNome,o.tipo,o.desc,o.abertoPor,o.tecnicos.join(' ')].join(' ')).includes(q))return false;
+    if(q&&!norm([o.numero,o.cliId,o.cliCod,o.cliNome,o.tipo,o.desc,o.descServ,o.abertoPor,o.tecnicos.join(' ')].join(' ')).includes(q))return false;
     return true})}
 function opcoes(){
   const B=base(),uniq=a=>[...new Set(a.filter(Boolean))].sort((x,y)=>x.localeCompare(y,'pt'));
@@ -268,7 +268,7 @@ const tecs=o=>esc(o.tecnicos.join(', '));
 const osTd=o=>`<td class="nw"><b>${esc(o.numero)}</b></td><td>${esc(o.tipo)}</td>`;
 const cliIds=o=>[o.cliId?'ID '+o.cliId:'',o.cliCod?'Código '+o.cliCod:''].filter(Boolean).join(' · ');
 const cliTd=o=>`<td>${esc(o.cliNome)}<div class="muted nw">${esc(cliIds(o))}</div></td>`;
-const desc=o=>`<details><summary>Ver descrição</summary><pre class="d">${esc(o.desc||'(sem descrição)')}</pre></details>`;
+const desc=o=>`<details><summary>Ver descrição do serviço</summary><pre class="d">${esc(o.descServ||o.desc||'(sem descrição)')}</pre></details>`;
 const tabela=(head,rows)=>rows?`<div class="scroll"><table class="stack"><thead><tr>${head.map(h=>`<th${h.startsWith('#')?' class="num"':''}>${esc(h.replace('#',''))}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="empty">Nenhuma OS encontrada com esses filtros.</div>';
 const cab=(t,extra)=>`<div class="ch"><h3>${t}</h3><span class="muted">${extra||''}</span></div>`;
 
@@ -294,7 +294,7 @@ function render(){
       return `<tr>${osTd(o)}<td>${esc(o.status)}</td><td class="nw">${fd(pd(o.cad))}</td><td>${esc(membro(o.abertoPor))}</td><td>${tecs(o)}</td></tr>`}).join('')).join(''));
   }else if(view==='tpl'){
     lastRows=[['OS','Tipo','ID do cliente','Código do cliente','Cliente','Template','Itens certos','Problemas','Cadastrada','Aberta por']];
-    h=cab('OS fora do template','protocolo é obrigatório; templates com 4 itens ou mais precisam de 80% dos itens certos, os menores de todos')+tabela(['OS','Tipo','Cliente','O que está errado','Cadastrada','Aberta por'],T.map(({o,c})=>{lastRows.push([o.numero,o.tipo,o.cliId,o.cliCod,o.cliNome,TPLS[c.k].n,`${c.ok}/${c.n} (${c.pct}%)`,c.miss.join('; '),fd(pd(o.cad)),membro(o.abertoPor)]);
+    h=cab('OS fora do template','confere a Descrição do serviço; protocolo é obrigatório; templates com 4 itens ou mais precisam de 80% dos itens certos, os menores de todos')+tabela(['OS','Tipo','Cliente','O que está errado','Cadastrada','Aberta por'],T.map(({o,c})=>{lastRows.push([o.numero,o.tipo,o.cliId,o.cliCod,o.cliNome,TPLS[c.k].n,`${c.ok}/${c.n} (${c.pct}%)`,c.miss.join('; '),fd(pd(o.cad)),membro(o.abertoPor)]);
       return `<tr>${osTd(o)}${cliTd(o)}<td><div class="muted" style="margin-bottom:3px">${esc(TPLS[c.k].n)} · ${c.ok}/${c.n} itens certos (${c.pct}%)</div>${c.miss.map(m=>`<span class="tag o">${esc(m)}</span>`).join('')}${desc(o)}</td><td class="nw">${fd(pd(o.cad))}</td><td>${esc(membro(o.abertoPor))}</td></tr>`}).join(''));
   }else if(view==='old'){
     lastRows=[['OS','Tipo','ID do cliente','Código do cliente','Cliente','Status','Cadastrada','Dias aberta','Aberta por','Técnico']];
