@@ -63,7 +63,7 @@ tr.grp td{background:#FAF8FC;font-weight:700;color:#4B2A73}
 .num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .nw{white-space:nowrap}
 .tag{display:inline-block;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:600;margin:1px 3px 1px 0;white-space:nowrap}
-.tag.o{background:#FFF1EA;color:#9A3412}.tag.g{background:#EEF7E3;color:#2F5A0E}.tag.p{background:#F1ECF7;color:#4B2A73}
+.tag.o{background:#FFF1EA;color:#9A3412}.tag.r{background:#FDE7E4;color:#B42318}.tag.y{background:#FEF6D8;color:#8A5A00}.tag.n{background:#EEF0F3;color:#4B5563}.tag.g{background:#EEF7E3;color:#2F5A0E}.tag.p{background:#F1ECF7;color:#4B2A73}
 details summary{cursor:pointer;color:#6D4199;font-size:12px}
 pre.d{white-space:pre-wrap;font:12px/1.45 ui-monospace,Menlo,monospace;margin:6px 0 0;padding:8px;background:#F6F5F3;border-radius:8px;max-height:220px;overflow:auto}
 .empty{padding:28px;text-align:center;color:#7A7287}
@@ -90,6 +90,7 @@ body.dim .muted,body.dim #status,body.dim .kpi .cap,body.dim .kpi small,body.dim
 body.dim .brand b,body.dim .kpi b{color:#D8C4F2}
 body.dim .brand .logo.lt{display:none}body.dim .brand .logo.dk{display:block}
 body.dim pre.d{background:#2E2836}
+body.dim .tag.r{background:#5A2A2A;color:#FFC9C2}body.dim .tag.y{background:#4D4220;color:#FFE7A3}body.dim .tag.n{background:#4E4659;color:#E4DEEC}
 body.dim .frow th{background:#3A3343}body.dim .cf{background:#504959;color:#EEEAF4;border-color:#675E74}body.dim .cf.on{background:#5B4E6E}
 body.dim .lbl,body.dim .ch h3{color:#D9D1E6}body.dim .tag.p{background:#4B3D5E;color:#E4D8F5}
 </style>
@@ -109,6 +110,7 @@ body.dim .lbl,body.dim .ch h3{color:#D9D1E6}body.dim .tag.p{background:#4B3D5E;c
     <button class="tab" data-v="tpl">Fora do template<span class="n" id="cTpl">–</span></button>
     <button class="tab" data-v="old">Abertas há muito tempo<span class="n" id="cOld">–</span></button>
     <button class="tab" data-v="tec">Técnico é do SAC<span class="n" id="cTec">–</span></button>
+    <button class="tab" data-v="conn">Sem conexão × online<span class="n" id="cConn">–</span></button>
     <span class="gap"></span>
     <button class="tab" data-v="tipos">Tipos de OS</button>
     <button class="tab" data-v="equipe">Equipe SAC</button>
@@ -166,7 +168,8 @@ const FIELDS={
   trocaModem:['Troca de modem?','troca de modem, troca modem','sim ou não'],
   tamanho:['Tamanho','tamanho, metragem','metragem do cabo (com número)']
 };
-let cfg={sac:[],tipos:{},diasAberta:7,horasDup:48,diasDup:30,sin:{}};
+let cfg={sac:[],tipos:{},diasAberta:7,horasDup:48,diasDup:30,sin:{},cpeMin:60};
+let CONN=null,connCarregando=false,connSoSac=false;
 let ALL=[],loaded=false,view='todas',lastRows=[];
 const F={at:'',tipo:'',st:'',tec:'',de:'',ate:'',q:''};
 
@@ -289,7 +292,8 @@ function render(){
   $('cOld').textContent=$('kOld').textContent=O.length;$('cTec').textContent=$('kTec').textContent=C.length;
   document.querySelector('.kpi[data-v=dup]').classList.toggle('alert',D.length>0);
   let h='';
-  if(view==='todas'){
+  if(view==='conn'){h=renderConn();}
+  else if(view==='todas'){
     lastRows=[['OS','Tipo','ID do cliente','Código do cliente','Cliente','Status','Cadastrada','Aberta por','Técnico']];
     h=cab('Todas as OS abertas pelo SAC',`${L.length} OS`)+tabela(['OS','Tipo','Cliente','Status','Cadastrada','Aberta por','Técnico'],L.slice().sort((a,b)=>pd(b.cad)-pd(a.cad)).map(o=>{lastRows.push([o.numero,o.tipo,o.cliId,o.cliCod,o.cliNome,o.status,fd(pd(o.cad)),membro(o.abertoPor),o.tecnicos.join(', ')]);
       return `<tr data-r="${lastRows.length-1}">${osTd(o)}${cliTd(o)}<td>${esc(o.status)}</td><td class="nw">${fd(pd(o.cad))}</td><td>${esc(membro(o.abertoPor))}</td><td>${tecs(o)}</td></tr>`}).join(''));
@@ -334,12 +338,48 @@ function renderCfg(){
     h=cab('Regras')+'<div class="save" id="sv"></div><div class="tools" style="border:0">'+
       `<div class="f"><span class="lbl">Abertas há mais de (dias)</span><input class="inp" type="number" min="1" id="rDias" value="${cfg.diasAberta}"></div>`+
       `<div class="f"><span class="lbl">Duplicada se o intervalo for menor que (horas)</span><input class="inp" type="number" min="1" id="rHoras" value="${cfg.horasDup}"></div>`+
-      `<div class="f"><span class="lbl">Procurar duplicadas nos últimos (dias)</span><input class="inp" type="number" min="1" id="rDup" value="${cfg.diasDup}"></div></div>`+
+      `<div class="f"><span class="lbl">Procurar duplicadas nos últimos (dias)</span><input class="inp" type="number" min="1" id="rDup" value="${cfg.diasDup}"></div>`+
+      `<div class="f"><span class="lbl">CPE conta como online se atualizou nos últimos (minutos)</span><input class="inp" type="number" min="5" id="rCpe" value="${cfg.cpeMin||60}"></div></div>`+
       cab('Palavras aceitas em cada campo','separe por vírgula')+tabela(['Campo','Palavras'],Object.entries(FIELDS).map(([k,v])=>`<tr><td class="nw">${v[0]}</td><td><input class="inp" style="width:100%" data-sin="${k}" value="${esc(cfg.sin[k]??v[1])}"></td></tr>`).join(''))+
       cab('Templates','protocolo é obrigatório; com 4 itens ou mais, precisa de 80% certos; com menos, todos')+tabela(['Template','#Itens','Itens'],Object.values(TPLS).map(t=>`<tr><td class="nw">${t.n}</td><td class="num">${t.f.length}</td><td>${t.f.map(f=>FIELDS[f][0]).join(', ')}</td></tr>`).join(''))+cab('O que conta como preenchido')+tabela(['Item','Regra'],Object.values(FIELDS).map(f=>`<tr><td class="nw">${f[0]}</td><td>${f[2]}</td></tr>`).join(''));
   }
   $('view').innerHTML=h;
 }
+
+/* ---------- sem conexão × online ---------- */
+const durTxt=ms=>{if(!(ms>=0))return '';const m=Math.floor(ms/6e4),d=Math.floor(m/1440),h=Math.floor(m%1440/60),mi=m%60;return (d?d+'d ':'')+(d||h?h+'h ':'')+mi+'min'};
+const listaConn=()=>filtrar(connSoSac?base():ALL).filter(o=>tplOf(o.tipo)==='semconexao');
+function situacao(o){const c=CONN&&CONN.res[o.id];if(!c)return{k:'?',n:'Ainda não verificado',c:'n',ord:5};if(c.erro)return{k:'erro',n:c.erro,c:'n',ord:4};
+  const cpeOn=c.cpe&&c.cpe.visto?(Date.now()-new Date(c.cpe.visto))<=(cfg.cpeMin||60)*6e4:null;
+  const on=c.conectado===true;
+  if(on&&cpeOn)return{k:'ambos',n:'Conectado e CPE online',c:'r',ord:0,cpeOn};
+  if(on)return{k:'conn',n:'Conectado, CPE offline ou sem CPE',c:'y',ord:1,cpeOn};
+  if(cpeOn)return{k:'cpe',n:'CPE online, serviço desconectado',c:'y',ord:2,cpeOn};
+  return{k:'off',n:'Sem conexão confirmada',c:'g',ord:3,cpeOn}}
+function carregarConn(){
+  if(connCarregando)return;const L=listaConn();if(!L.length){CONN={res:{},em:new Date().toISOString()};render();return}
+  connCarregando=true;render();
+  google.script.run.withSuccessHandler(d=>{connCarregando=false;CONN=d;render();if(d.incompleto)st('Algumas OS não puderam ser verificadas a tempo. Clique em Verificar de novo.',true)})
+    .withFailureHandler(e=>{connCarregando=false;st('Falha ao verificar conexões: '+(e&&e.message||e),true);render()})
+    .verificarConexoes(L.map(o=>({id:o.id,cliCod:o.cliCod,servId:o.servId||''})));
+}
+function renderConn(){
+  const L=listaConn();
+  if(!CONN&&!connCarregando){setTimeout(carregarConn,0)}
+  const topo=`<div class="ch"><h3>OS de sem conexão com o cliente conectado ou a CPE online</h3><span class="muted">${CONN?'verificado '+fd(new Date(CONN.em)):''}</span></div>`+
+    `<div class="row" style="border-bottom:1px solid #EEF0F3"><label class="sw"><input type="checkbox" id="connSac" ${connSoSac?'checked':''}> Só OS abertas pelo SAC</label><span class="muted" style="flex:1">Conexão = status do serviço no RADIUS (Serviços do cliente). CPE online = a CPE se atualizou nos últimos ${cfg.cpeMin||60} min.</span><button class="btn sm" id="btnConn" ${connCarregando?'disabled':''}>${connCarregando?'Verificando…':'Verificar agora'}</button></div>`;
+  if(connCarregando&&!CONN)return topo+`<div class="empty loading"><img src="${$('masc').src}" alt="">Consultando a conexão de ${L.length} clientes no Hubsoft…</div>`;
+  const rows=L.map(o=>({o,s:situacao(o),c:CONN&&CONN.res[o.id]})).sort((a,b)=>a.s.ord-b.s.ord||pd(a.o.cad)-pd(b.o.cad));
+  $('cConn').textContent=rows.filter(r=>r.s.k==='ambos').length;
+  lastRows=[['OS','ID do cliente','Código do cliente','Cliente','Situação','Conexão do serviço','Conectado há','Conectado desde','CPE','CPE atualizada há','Serial da CPE','Login','OS cadastrada','Aberta por']];
+  return topo+tabela(['OS','Cliente','Situação','Conexão do serviço','CPE','OS cadastrada','Aberta por'],rows.map(({o,s,c})=>{
+    const agora=Date.now(),cd=c&&c.conectadoDesde?new Date(c.conectadoDesde):null,cv=c&&c.cpe&&c.cpe.visto?new Date(c.cpe.visto):null;
+    const conTxt=!c||c.erro?'':c.conectado===true?`<span class="tag r">Conectado</span><div><b>há ${durTxt(agora-cd)}</b></div><div class="muted">desde ${fd(cd)}${cd&&cd>pd(o.cad)?' · conectou depois da abertura da OS':''}</div>`:c.conectado===false?`<span class="tag g">Desconectado</span>${c.desconectadoEm?`<div class="muted">desde ${fd(new Date(c.desconectadoEm))}</div>`:''}`:'<span class="tag n">Sem registro</span>';
+    const cpeTxt=!c||c.erro?'':!c.cpe||c.cpe.semCpe?'<span class="tag n">Sem CPE vinculada</span>':`<span class="tag ${s.cpeOn?'r':'g'}">${s.cpeOn?'Online':'Offline'}</span><div><b>atualizada há ${durTxt(agora-cv)}</b></div><div class="muted">${esc(c.cpe.serial)}</div>`;
+    lastRows.push([o.numero,o.cliId,o.cliCod,o.cliNome,s.n,c&&c.conectado===true?'Conectado':c&&c.conectado===false?'Desconectado':'',c&&c.conectado&&cd?durTxt(agora-cd):'',cd?fd(cd):'',c&&c.cpe&&!c.cpe.semCpe?(s.cpeOn?'Online':'Offline'):'Sem CPE',cv?durTxt(agora-cv):'',c&&c.cpe&&c.cpe.serial||'',c&&c.login||'',fd(pd(o.cad)),o.abertoPor]);
+    return `<tr data-r="${lastRows.length-1}"><td class="nw"><b>${esc(o.numero)}</b></td>${cliTd(o)}<td><span class="tag ${s.c}">${esc(s.n)}</span>${c&&c.login?`<div class="muted">${esc(c.login)}</div>`:''}</td><td>${conTxt}</td><td>${cpeTxt}</td><td class="nw">${fd(pd(o.cad))}</td><td>${esc(o.abertoPor)}</td></tr>`}).join(''));
+}
+document.addEventListener('click',e=>{if(e.target.id==='btnConn')carregarConn()});
 
 /* ---------- ordenar e filtrar por coluna ---------- */
 const COL={};let copyRows=null,cfT;
@@ -412,6 +452,8 @@ document.addEventListener('change',e=>{const t=e.target;
   else if(t.id==='rDias'){cfg.diasAberta=Math.max(1,+t.value||7);save()}
   else if(t.id==='rHoras'){cfg.horasDup=Math.max(1,+t.value||48);save()}
   else if(t.id==='rDup'){cfg.diasDup=Math.max(1,+t.value||30);save()}
+  else if(t.id==='rCpe'){cfg.cpeMin=Math.max(5,+t.value||60);save()}
+  else if(t.id==='connSac'){connSoSac=t.checked;render()}
   else if(t.id==='fAt'){F.at=t.value;render()}else if(t.id==='fTipo'){F.tipo=t.value;render()}
   else if(t.id==='fSt'){F.st=t.value;render()}else if(t.id==='fTec'){F.tec=t.value;render()}
   else if(t.id==='fDe'){F.de=t.value;render()}else if(t.id==='fAte'){F.ate=t.value;render()}});
@@ -422,7 +464,7 @@ $('btnLoad').addEventListener('click',()=>load(true));
 $('btnDim').addEventListener('click',()=>{document.body.classList.toggle('dim');try{localStorage.setItem('osSacDim',document.body.classList.contains('dim')?'1':'')}catch{}});
 try{if(localStorage.getItem('osSacDim'))document.body.classList.add('dim')}catch{}
 $('btnCopy').addEventListener('click',async()=>{
-  const rowsC=copyRows&&['todas','dup','tpl','old','tec'].includes(view)?copyRows:lastRows;
+  const rowsC=copyRows&&['todas','dup','tpl','old','tec','conn'].includes(view)?copyRows:lastRows;
   if(rowsC.length<2){st('Nada para copiar nesta aba.');return}
   const tsv=rowsC.map(r=>r.map(c=>String(c??'').replace(/[\t\n\r]+/g,' ')).join('\t')).join('\n');
   const ok=()=>st(`${rowsC.length-1} linhas copiadas. Cole numa planilha.`);

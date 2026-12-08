@@ -158,14 +158,14 @@ function buscarOsAbertas_() {
 /** Dados para a página. Em cache por 10 minutos; forcar=true busca de novo. */
 function carregarDados(forcar) {
   const inicio = Date.now(), cache = CacheService.getScriptCache();
-  if (!forcar) { const c = lerCache_(cache, 'dados_os_v3'); if (c) return c; }
+  if (!forcar) { const c = lerCache_(cache, 'dados_os_v4'); if (c) return c; }
 
   const os = buscarOsAbertas_().map(o => {
     const c = cliente_(o);
     return {
       id: o.id_ordem_servico, numero: String(o.numero || ''), tipo: o.tipo || '', status: o.status || '',
       cad: iso_(pd_(o.data_cadastro)), prog: iso_(pd_(o.data_inicio_programado)), desc: o.descricao_abertura || '', descServ: o.descricao_servico || '',
-      cliId: c.id, cliCod: c.cod, cliNome: c.nome, tecnicos: tecs_(o.tecnicos), protocolo: (o.atendimento && o.atendimento.protocolo) || '', abertoPor: ''
+      cliId: c.id, cliCod: c.cod, cliNome: c.nome, servId: String((o.dados_servico && o.dados_servico.id_cliente_servico) || (o.servico && o.servico.id_cliente_servico) || ''), tecnicos: tecs_(o.tecnicos), protocolo: (o.atendimento && o.atendimento.protocolo) || '', abertoPor: ''
     };
   });
 
@@ -199,8 +199,50 @@ function carregarDados(forcar) {
   os.forEach(o => { const i = mapa.m[o.id]; if (i != null) o.abertoPor = mapa.n[i]; });
 
   const dados = { os: os, geradoEm: iso_(new Date()), avisos: avisos };
-  if (!avisos.length) gravarCache_(cache, 'dados_os_v3', dados, 600);
+  if (!avisos.length) gravarCache_(cache, 'dados_os_v4', dados, 600);
   return dados;
+}
+
+/* ---------------- conexão do serviço e CPE (aba Sem conexão × online) ---------------- */
+/** lista: [{id, cliCod, servId}] → situação da conexão (RADIUS) e da CPE de cada OS */
+function verificarConexoes(lista) {
+  const prazo = Date.now() + 4 * 60 * 1000, out = {};
+  const clientes = [...new Set((lista || []).map(x => String(x.cliCod || '')).filter(Boolean))];
+  const r1 = fetchAll_(clientes.map(c => req_('/api/v1/integracao/cliente', { busca: 'codigo_cliente', termo_busca: c, ultima_conexao: 'sim', limit: 5 })), prazo);
+  const servs = {};
+  r1.forEach((r, i) => {
+    if (!r || r.__erro) return;
+    const cls = r.clientes || [], cl = cls.find(x => String(x.codigo_cliente) === clientes[i]) || cls[0];
+    servs[clientes[i]] = cl ? (cl.servicos || []) : [];
+  });
+  const phys = new Set();
+  (lista || []).forEach(x => {
+    const ss = servs[String(x.cliCod || '')];
+    if (!ss) { out[x.id] = { erro: 'Não foi possível consultar o cliente' }; return; }
+    const s = ss.find(s => String(s.id_cliente_servico) === String(x.servId)) || ss.find(s => s.status_prefixo === 'servico_habilitado') || ss[0];
+    if (!s) { out[x.id] = { erro: 'Cliente sem serviço ativo' }; return; }
+    const u = s.ultima_conexao && !Array.isArray(s.ultima_conexao) ? s.ultima_conexao : null;
+    const o = {
+      servId: s.id_cliente_servico, login: s.login || '', plano: s.nome || '', statusServ: s.status || '',
+      conectado: u ? !!u.conectado : null,
+      conectadoDesde: u && u.ultima_conexao_datetime ? iso_(pd_(u.ultima_conexao_datetime)) : '',
+      desconectadoEm: u && u.ultima_desconexao_datetime ? iso_(pd_(u.ultima_desconexao_datetime)) : '',
+      ipv4: u ? (u.ultimo_ipv4 || '') : '',
+      phy: String(s.phy_addr || '').trim()
+    };
+    if (o.phy) phys.add(o.phy);
+    out[x.id] = o;
+  });
+  const pl = [...phys];
+  const r2 = fetchAll_(pl.map(p => req_('/api/v1/integracao/rede/cpe/todos', { pagina: 0, itens_por_pagina: 20, busca: 'phy_addr', termo_busca: p })), prazo);
+  const cpe = {};
+  r2.forEach((r, i) => {
+    if (!r || r.__erro) return;
+    const l = r.cpes || [], c = l.find(c => String(c.phy_addr).toUpperCase() === pl[i].toUpperCase()) || null;
+    cpe[pl[i]] = c ? { serial: c.phy_addr, visto: iso_(pd_(c.data_ultima_atualizacao)) } : { semCpe: true };
+  });
+  Object.keys(out).forEach(k => { const o = out[k]; if (o.phy) o.cpe = cpe[o.phy] || null; else if (!o.erro) o.cpe = { semCpe: true }; });
+  return { res: out, em: iso_(new Date()), incompleto: r1.some(r => r === undefined) || r2.some(r => r === undefined) };
 }
 
 /* cache em partes (limite de 100 KB por chave) */
@@ -225,4 +267,9 @@ function testarConexao() {
   token_(true); Logger.log('Login OK.');
   const r = get_('/api/v1/integracao/ordem_servico/todos', { pagina: 0, itens_por_pagina: 2, data_inicio: ymd_(new Date(Date.now() - 7 * 864e5)), data_fim: ymd_(new Date(Date.now() + 30 * 864e5)), status: 'pendente,aguardando_agendamento', relacoes: 'tecnicos' });
   Logger.log('Paginação: ' + JSON.stringify(r.paginacao));
+}
+
+/* teste da aba Sem conexão × online (rode no editor): cliente 37708, serviço 43657 */
+function testarVerificarConexoes() {
+  Logger.log(JSON.stringify(verificarConexoes([{ id: 1, cliCod: '37708', servId: '43657' }])));
 }
