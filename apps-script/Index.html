@@ -74,6 +74,10 @@ pre.d{white-space:pre-wrap;font:12px/1.45 ui-monospace,Menlo,monospace;margin:6p
 .pad{padding:12px}
 .prog{height:3px;background:#ECE7F2;overflow:hidden}.prog i{display:block;height:100%;width:30%;background:#6D4199;animation:pr 1.2s infinite linear}
 @keyframes pr{from{margin-left:-30%}to{margin-left:100%}}
+th.sortable{cursor:pointer;user-select:none}th.sortable:hover{color:#4B2A73}th.sortable::after{content:attr(data-arrow);margin-left:4px;color:#6D4199;font-size:10px}
+.frow th{background:#fff;padding:4px 6px;border-bottom:1px solid #E5E7EB}
+.cf{width:100%;min-width:64px;padding:4px 7px;border:1px solid #DDD6E8;border-radius:6px;font-size:11.5px;font-weight:400;background:#fff;color:inherit}
+.cf:focus{outline:2px solid #C9B8DE;border-color:#6D4199}.cf.on{border-color:#6D4199;background:#F6F2FA}
 @media(max-width:800px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding:8px 0;border-bottom:1px solid #EEF0F3}.stack td{border:0;padding:3px 10px}.stack td::before{content:attr(data-l)': ';color:#7A7287;font-weight:600}.stack td:empty{display:none}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -86,6 +90,7 @@ body.dim .muted,body.dim #status,body.dim .kpi .cap,body.dim .kpi small,body.dim
 body.dim .brand b,body.dim .kpi b{color:#D8C4F2}
 body.dim .brand .logo.lt{display:none}body.dim .brand .logo.dk{display:block}
 body.dim pre.d{background:#2E2836}
+body.dim .frow th{background:#3A3343}body.dim .cf{background:#504959;color:#EEEAF4;border-color:#675E74}body.dim .cf.on{background:#5B4E6E}
 body.dim .lbl,body.dim .ch h3{color:#D9D1E6}body.dim .tag.p{background:#4B3D5E;color:#E4D8F5}
 </style>
 </head>
@@ -287,25 +292,26 @@ function render(){
   if(view==='todas'){
     lastRows=[['OS','Tipo','ID do cliente','Código do cliente','Cliente','Status','Cadastrada','Aberta por','Técnico']];
     h=cab('Todas as OS abertas pelo SAC',`${L.length} OS`)+tabela(['OS','Tipo','Cliente','Status','Cadastrada','Aberta por','Técnico'],L.slice().sort((a,b)=>pd(b.cad)-pd(a.cad)).map(o=>{lastRows.push([o.numero,o.tipo,o.cliId,o.cliCod,o.cliNome,o.status,fd(pd(o.cad)),membro(o.abertoPor),o.tecnicos.join(', ')]);
-      return `<tr>${osTd(o)}${cliTd(o)}<td>${esc(o.status)}</td><td class="nw">${fd(pd(o.cad))}</td><td>${esc(membro(o.abertoPor))}</td><td>${tecs(o)}</td></tr>`}).join(''));
+      return `<tr data-r="${lastRows.length-1}">${osTd(o)}${cliTd(o)}<td>${esc(o.status)}</td><td class="nw">${fd(pd(o.cad))}</td><td>${esc(membro(o.abertoPor))}</td><td>${tecs(o)}</td></tr>`}).join(''));
   }else if(view==='dup'){
     lastRows=[['ID do cliente','Código do cliente','Cliente','OS','Tipo','Cadastrada','Aberta por','Status']];
     h=cab('Clientes com 2 ou mais OS em menos de '+cfg.horasDup+'h',`cadastradas nos últimos ${cfg.diasDup} dias`)+tabela(['OS','Tipo','Status','Cadastrada','Aberta por','Técnico'],D.map(g=>`<tr class="grp"><td colspan="6">${esc(g.nome)} · ${esc(cliIds(g.o))} <span class="tag o">${g.os.length} OS · ${g.h<1?Math.round(g.h*60)+' min':g.h.toFixed(1)+' h'} entre elas</span></td></tr>`+g.os.map(o=>{lastRows.push([g.o.cliId,g.o.cliCod,g.nome,o.numero,o.tipo,fd(pd(o.cad)),membro(o.abertoPor),o.status]);
-      return `<tr>${osTd(o)}<td>${esc(o.status)}</td><td class="nw">${fd(pd(o.cad))}</td><td>${esc(membro(o.abertoPor))}</td><td>${tecs(o)}</td></tr>`}).join('')).join(''));
+      return `<tr data-r="${lastRows.length-1}">${osTd(o)}<td>${esc(o.status)}</td><td class="nw">${fd(pd(o.cad))}</td><td>${esc(membro(o.abertoPor))}</td><td>${tecs(o)}</td></tr>`}).join('')).join(''));
   }else if(view==='tpl'){
     lastRows=[['OS','Tipo','ID do cliente','Código do cliente','Cliente','Template','Itens certos','Problemas','Cadastrada','Aberta por']];
     h=cab('OS fora do template','confere a Descrição do serviço; protocolo é obrigatório; templates com 4 itens ou mais precisam de 80% dos itens certos, os menores de todos')+tabela(['OS','Tipo','Cliente','O que está errado','Cadastrada','Aberta por'],T.map(({o,c})=>{lastRows.push([o.numero,o.tipo,o.cliId,o.cliCod,o.cliNome,TPLS[c.k].n,`${c.ok}/${c.n} (${c.pct}%)`,c.miss.join('; '),fd(pd(o.cad)),membro(o.abertoPor)]);
-      return `<tr>${osTd(o)}${cliTd(o)}<td><div class="muted" style="margin-bottom:3px">${esc(TPLS[c.k].n)} · ${c.ok}/${c.n} itens certos (${c.pct}%)</div>${c.miss.map(m=>`<span class="tag o">${esc(m)}</span>`).join('')}${desc(o)}</td><td class="nw">${fd(pd(o.cad))}</td><td>${esc(membro(o.abertoPor))}</td></tr>`}).join(''));
+      return `<tr data-r="${lastRows.length-1}">${osTd(o)}${cliTd(o)}<td><div class="muted" style="margin-bottom:3px">${esc(TPLS[c.k].n)} · ${c.ok}/${c.n} itens certos (${c.pct}%)</div>${c.miss.map(m=>`<span class="tag o">${esc(m)}</span>`).join('')}${desc(o)}</td><td class="nw">${fd(pd(o.cad))}</td><td>${esc(membro(o.abertoPor))}</td></tr>`}).join(''));
   }else if(view==='old'){
     lastRows=[['OS','Tipo','ID do cliente','Código do cliente','Cliente','Status','Cadastrada','Dias aberta','Aberta por','Técnico']];
     h=cab(`OS abertas há mais de ${cfg.diasAberta} dias`,'mais antigas primeiro')+tabela(['OS','Tipo','Cliente','Status','#Dias','Cadastrada','Aberta por','Técnico'],O.map(o=>{const d=Math.floor((Date.now()-pd(o.cad))/864e5);lastRows.push([o.numero,o.tipo,o.cliId,o.cliCod,o.cliNome,o.status,fd(pd(o.cad)),d,membro(o.abertoPor),o.tecnicos.join(', ')]);
-      return `<tr>${osTd(o)}${cliTd(o)}<td>${esc(o.status)}</td><td class="num"><b>${d}</b></td><td class="nw">${fd(pd(o.cad))}</td><td>${esc(membro(o.abertoPor))}</td><td>${tecs(o)}</td></tr>`}).join(''));
+      return `<tr data-r="${lastRows.length-1}">${osTd(o)}${cliTd(o)}<td>${esc(o.status)}</td><td class="num"><b>${d}</b></td><td class="nw">${fd(pd(o.cad))}</td><td>${esc(membro(o.abertoPor))}</td><td>${tecs(o)}</td></tr>`}).join(''));
   }else if(view==='tec'){
     lastRows=[['OS','Tipo','ID do cliente','Código do cliente','Cliente','Técnico','Status','Cadastrada','Aberta por']];
     h=cab('OS com atendente do SAC como técnico')+tabela(['OS','Tipo','Cliente','Técnico','Status','Cadastrada','Aberta por'],C.map(o=>{lastRows.push([o.numero,o.tipo,o.cliId,o.cliCod,o.cliNome,o.tecnicos.join(', '),o.status,fd(pd(o.cad)),membro(o.abertoPor)]);
-      return `<tr>${osTd(o)}${cliTd(o)}<td><span class="tag p">${tecs(o)}</span></td><td>${esc(o.status)}</td><td class="nw">${fd(pd(o.cad))}</td><td>${esc(membro(o.abertoPor))}</td></tr>`}).join(''));
+      return `<tr data-r="${lastRows.length-1}">${osTd(o)}${cliTd(o)}<td><span class="tag p">${tecs(o)}</span></td><td>${esc(o.status)}</td><td class="nw">${fd(pd(o.cad))}</td><td>${esc(membro(o.abertoPor))}</td></tr>`}).join(''));
   }
   $('view').innerHTML=h;
+  enhance();
 }
 
 function renderCfg(){
@@ -315,7 +321,7 @@ function renderCfg(){
     const ks=Object.keys(cnt).sort((a,b)=>a.localeCompare(b,'pt'));
     lastRows=[['Tipo de OS','OS do SAC','Template']].concat(ks.map(t=>[t,cnt[t],TPLS[tplOf(t)]?.n||'Não conferir']));
     h=cab('Tipos de OS','escolha qual template cada tipo segue')+'<div class="save" id="sv"></div>'+(ks.length?tabela(['Tipo de OS','#OS do SAC','Template'],ks.map(t=>{const cur=t in cfg.tipos?cfg.tipos[t]:null,g=guess(t);
-      return `<tr><td>${esc(t)}${cur===null&&g?' <span class="tag g">sugerido</span>':''}</td><td class="num">${cnt[t]}</td><td><select class="sel" data-tipo="${esc(t)}"><option value="">Não conferir</option>${Object.entries(TPLS).map(([k,v])=>`<option value="${k}"${(cur??g)===k?' selected':''}>${v.n}</option>`).join('')}</select></td></tr>`}).join('')):'<div class="empty">Carregue as OS para listar os tipos.</div>');
+      return `<tr data-r="${lastRows.length-1}"><td>${esc(t)}${cur===null&&g?' <span class="tag g">sugerido</span>':''}</td><td class="num">${cnt[t]}</td><td><select class="sel" data-tipo="${esc(t)}"><option value="">Não conferir</option>${Object.entries(TPLS).map(([k,v])=>`<option value="${k}"${(cur??g)===k?' selected':''}>${v.n}</option>`).join('')}</select></td></tr>`}).join('')):'<div class="empty">Carregue as OS para listar os tipos.</div>');
   }else if(view==='equipe'){
     lastRows=[['Nome','Ativo']].concat(cfg.sac.map(s=>[s.nome,s.ativo?'sim':'não']));
     h=cab('Equipe do SAC','só as pessoas ativas entram no painel')+'<div class="save" id="sv"></div>'+
@@ -334,6 +340,47 @@ function renderCfg(){
   }
   $('view').innerHTML=h;
 }
+
+/* ---------- ordenar e filtrar por coluna ---------- */
+const COL={};let copyRows=null,cfT;
+function chave(t){t=t.trim();let m=t.match(/^(\d{2})\/(\d{2})\/(\d{2}),?\s*(\d{2}):(\d{2})/);if(m)return new Date(2000+ +m[3],m[2]-1,+m[1],+m[4],+m[5]).getTime();
+  m=t.match(/(\d+)\/(\d+) itens certos \((\d+)%\)/);if(m)return +m[3];
+  if(/^-?\d+([.,]\d+)?$/.test(t))return +t.replace(',','.');return norm(t)}
+const celTxt=c=>c?c.innerText.trim():'';
+function enhance(){
+  copyRows=null;const t=$('view').querySelector('table');if(!t||!t.tHead)return;
+  const S=COL[view]??={s:-1,d:1,f:{}},ths=[...t.tHead.rows[0].cells],rows=[...t.tBodies[0].rows].filter(r=>!r.classList.contains('grp'));
+  const fr=t.tHead.insertRow();fr.className='frow';
+  ths.forEach((th,i)=>{
+    const c=document.createElement('th'),inp=document.createElement('input');
+    inp.className='cf';inp.type='search';inp.placeholder='Filtrar';inp.dataset.ci=i;inp.value=S.f[i]||'';inp.setAttribute('aria-label','Filtrar '+th.textContent);
+    const vals=[...new Set(rows.map(r=>celTxt(r.cells[i]).split('\n')[0]).filter(Boolean))];
+    if(vals.length&&vals.length<=80){const dl=document.createElement('datalist');dl.id='dl'+view+i;vals.sort((a,b)=>a.localeCompare(b,'pt')).forEach(v=>{const o=document.createElement('option');o.value=v;dl.appendChild(o)});c.appendChild(dl);inp.setAttribute('list',dl.id)}
+    c.appendChild(inp);fr.appendChild(c);
+    if(view!=='dup'){th.classList.add('sortable');th.dataset.ci=i;th.title='Clique para ordenar'}});
+  aplicar()}
+function aplicar(){
+  const t=$('view').querySelector('table');if(!t||!t.tHead)return;
+  const S=COL[view]||{s:-1,d:1,f:{}},body=t.tBodies[0],all=[...body.rows];
+  const fs=Object.entries(S.f).filter(([,v])=>v&&v.trim()).map(([i,v])=>[+i,norm(v)]);
+  let dados=all.filter(r=>!r.classList.contains('grp'));
+  dados.forEach(r=>r.hidden=!fs.every(([i,v])=>norm(celTxt(r.cells[i])).includes(v)));
+  if(view!=='dup'){
+    [...t.tHead.rows[0].cells].forEach((th,i)=>th.dataset.arrow=S.s===i?(S.d>0?'▲':'▼'):'');
+    if(S.s>=0){dados.sort((a,b)=>{const x=chave(celTxt(a.cells[S.s])),y=chave(celTxt(b.cells[S.s]));
+      return (typeof x==='number'&&typeof y==='number'?x-y:String(x).localeCompare(String(y),'pt'))*S.d});
+      dados.forEach(r=>body.appendChild(r))}
+  }else{let g=null,vis=false;const fim=()=>{if(g)g.hidden=!vis};
+    all.forEach(r=>{if(r.classList.contains('grp')){fim();g=r;vis=false}else if(!r.hidden)vis=true});fim()}
+  [...t.querySelectorAll('.cf')].forEach(i=>i.classList.toggle('on',!!(S.f[i.dataset.ci]||'').trim()));
+  const vis=[...body.rows].filter(r=>!r.hidden&&r.dataset.r!=null);
+  copyRows=[lastRows[0]].concat(vis.map(r=>lastRows[+r.dataset.r]).filter(Boolean));
+  const info=$('view').querySelector('.ch .muted');if(info){info.dataset.orig??=info.textContent;
+    info.textContent=fs.length?`${vis.length} de ${dados.length} linhas com os filtros das colunas`:info.dataset.orig}}
+document.addEventListener('input',e=>{if(e.target.classList.contains('cf')){const S=COL[view]??={s:-1,d:1,f:{}};S.f[e.target.dataset.ci]=e.target.value;clearTimeout(cfT);cfT=setTimeout(aplicar,150)}});
+document.addEventListener('click',e=>{const th=e.target.closest('th.sortable');if(!th)return;const S=COL[view]??={s:-1,d:1,f:{}},i=+th.dataset.ci;
+  if(S.s!==i){S.s=i;S.d=1}else if(S.d===1)S.d=-1;else S.s=-1;
+  if(S.s<0){render();return}aplicar()});
 
 /* ---------- salvar ---------- */
 let saveT;const sv=t=>{const e=$('sv');if(e)e.textContent=t};
@@ -370,14 +417,15 @@ document.addEventListener('change',e=>{const t=e.target;
   else if(t.id==='fDe'){F.de=t.value;render()}else if(t.id==='fAte'){F.ate=t.value;render()}});
 let qT;$('fQ').addEventListener('input',e=>{clearTimeout(qT);qT=setTimeout(()=>{F.q=e.target.value;render()},250)});
 document.addEventListener('submit',e=>{if(e.target.id==='addF'){e.preventDefault();const n=$('addN').value.trim();if(n&&!cfg.sac.some(s=>norm(s.nome)===norm(n))){cfg.sac.push({nome:n,ativo:true});save();opcoes()}}});
-$('btnLimpar').addEventListener('click',()=>{Object.keys(F).forEach(k=>F[k]='');['fDe','fAte','fQ'].forEach(id=>$(id).value='');opcoes();render()});
+$('btnLimpar').addEventListener('click',()=>{Object.keys(F).forEach(k=>F[k]='');Object.keys(COL).forEach(k=>delete COL[k]);['fDe','fAte','fQ'].forEach(id=>$(id).value='');opcoes();render()});
 $('btnLoad').addEventListener('click',()=>load(true));
 $('btnDim').addEventListener('click',()=>{document.body.classList.toggle('dim');try{localStorage.setItem('osSacDim',document.body.classList.contains('dim')?'1':'')}catch{}});
 try{if(localStorage.getItem('osSacDim'))document.body.classList.add('dim')}catch{}
 $('btnCopy').addEventListener('click',async()=>{
-  if(!lastRows.length){st('Nada para copiar nesta aba.');return}
-  const tsv=lastRows.map(r=>r.map(c=>String(c??'').replace(/[\t\n\r]+/g,' ')).join('\t')).join('\n');
-  const ok=()=>st(`${lastRows.length-1} linhas copiadas. Cole numa planilha.`);
+  const rowsC=copyRows&&['todas','dup','tpl','old','tec'].includes(view)?copyRows:lastRows;
+  if(rowsC.length<2){st('Nada para copiar nesta aba.');return}
+  const tsv=rowsC.map(r=>r.map(c=>String(c??'').replace(/[\t\n\r]+/g,' ')).join('\t')).join('\n');
+  const ok=()=>st(`${rowsC.length-1} linhas copiadas. Cole numa planilha.`);
   try{await navigator.clipboard.writeText(tsv);ok()}catch{const ta=document.createElement('textarea');ta.value=tsv;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();let r=false;try{r=document.execCommand('copy')}catch{}ta.remove();r?ok():st('O navegador não permitiu copiar.',true)}});
 
 render();
