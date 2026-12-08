@@ -186,7 +186,11 @@ const ativos=()=>cfg.sac.filter(s=>s.ativo).map(s=>semPref(s.nome));
 function membro(nome,lista){const n=semPref(nome);if(!n)return '';
   const L=lista||cfg.sac.filter(s=>s.ativo);
   for(const s of L){const m=semPref(s.nome);if(n===m||(m.length>=8&&n.includes(m))||(n.length>=8&&m.includes(n)))return s.nome}
+  for(const s of L){const m=semPref(s.nome);if(n.length>=10&&m.length>=10&&n.split(' ')[0]===m.split(' ')[0]&&lev(n,m)<=2)return s.nome}
   return ''}
+/* tolera erro de digitação no cadastro do usuário no Hubsoft (ex.: EMANULLI × EMANUELLI) */
+function lev(a,b){if(Math.abs(a.length-b.length)>2)return 9;let p=[...Array(b.length+1).keys()];
+  for(let i=1;i<=a.length;i++){const c=[i];for(let j=1;j<=b.length;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[b.length]}
 const doSac=o=>!!membro(o.abertoPor);
 
 /* ---------- template ---------- */
