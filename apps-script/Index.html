@@ -176,7 +176,7 @@ const F={at:'',tipo:'',st:'',tec:'',de:'',ate:'',q:''};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
-const semPref=s=>norm(s).replace(/^[a-z]{2,5}\s*-\s*/,'');
+const semPref=s=>norm(s).replace(/^[a-z]{2,5}\s*-\s*/,'').replace(/\b(de|da|do|dos|das|e)\b/g,' ').replace(/\s+/g,' ').trim();
 const pd=s=>s?new Date(s):null;
 const fd=d=>d&&!isNaN(d)?d.toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
 const st=(t,err)=>{$('status').textContent=t;$('status').className=err?'err':''};
@@ -348,7 +348,7 @@ function renderCfg(){
 
 /* ---------- sem conexão × online ---------- */
 const durTxt=ms=>{if(!(ms>=0))return '';const m=Math.floor(ms/6e4),d=Math.floor(m/1440),h=Math.floor(m%1440/60),mi=m%60;return (d?d+'d ':'')+(d||h?h+'h ':'')+mi+'min'};
-const listaConn=()=>filtrar(connSoSac?base():ALL).filter(o=>tplOf(o.tipo)==='semconexao');
+const listaConn=()=>filtrar(base()).filter(o=>tplOf(o.tipo)==='semconexao');
 function situacao(o){const c=CONN&&CONN.res[o.id];if(!c)return{k:'?',n:'Ainda não verificado',c:'n',ord:5};if(c.erro)return{k:'erro',n:c.erro,c:'n',ord:4};
   const cpeOn=c.cpe&&c.cpe.visto?(Date.now()-new Date(c.cpe.visto))<=(cfg.cpeMin||60)*6e4:null;
   const on=c.conectado===true;
@@ -367,7 +367,7 @@ function renderConn(){
   const L=listaConn();
   if(!CONN&&!connCarregando){setTimeout(carregarConn,0)}
   const topo=`<div class="ch"><h3>OS de sem conexão com o cliente conectado ou a CPE online</h3><span class="muted">${CONN?'verificado '+fd(new Date(CONN.em)):''}</span></div>`+
-    `<div class="row" style="border-bottom:1px solid #EEF0F3"><label class="sw"><input type="checkbox" id="connSac" ${connSoSac?'checked':''}> Só OS abertas pelo SAC</label><span class="muted" style="flex:1">Conexão = status do serviço no RADIUS (Serviços do cliente). CPE online = a CPE se atualizou nos últimos ${cfg.cpeMin||60} min.</span><button class="btn sm" id="btnConn" ${connCarregando?'disabled':''}>${connCarregando?'Verificando…':'Verificar agora'}</button></div>`;
+    `<div class="row" style="border-bottom:1px solid #EEF0F3"><span class="muted" style="flex:1">Só OS abertas pela equipe do SAC. Conexão = status do serviço no RADIUS (Serviços do cliente). CPE online = a CPE se atualizou nos últimos ${cfg.cpeMin||60} min.</span><button class="btn sm" id="btnConn" ${connCarregando?'disabled':''}>${connCarregando?'Verificando…':'Verificar agora'}</button></div>`;
   if(connCarregando&&!CONN)return topo+`<div class="empty loading"><img src="${$('masc').src}" alt="">Consultando a conexão de ${L.length} clientes no Hubsoft…</div>`;
   const rows=L.map(o=>({o,s:situacao(o),c:CONN&&CONN.res[o.id]})).sort((a,b)=>a.s.ord-b.s.ord||pd(a.o.cad)-pd(b.o.cad));
   $('cConn').textContent=rows.filter(r=>r.s.k==='ambos').length;
