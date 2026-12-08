@@ -244,7 +244,15 @@ function verificarConexoes(lista) {
   r2.forEach((r, i) => {
     if (!r || r.__erro) return;
     const l = r.cpes || [], c = l.find(c => String(c.phy_addr).toUpperCase() === pl[i].toUpperCase()) || null;
-    cpe[pl[i]] = c ? { serial: c.phy_addr, visto: iso_(pd_(c.data_ultima_atualizacao)) } : { semCpe: true };
+    if (!c) { cpe[pl[i]] = { semCpe: true }; return; }
+    // Online = a última verificação do Hubsoft gravou leitura de sinal. Quando a CPE está fora do ar,
+    // a data de atualização avança mas nenhuma leitura nova entra no histórico de parâmetros.
+    const upd = pd_(c.data_ultima_atualizacao);
+    const leituras = (Array.isArray(c.historico_parametros) ? c.historico_parametros : [])
+      .map(h => h && h.created_at ? new Date(h.created_at) : null).filter(d => d && !isNaN(d));
+    const ult = leituras.length ? new Date(Math.max.apply(null, leituras)) : null;
+    const online = !!(upd && ult && Math.abs(upd - ult) <= 15 * 60 * 1000);
+    cpe[pl[i]] = { serial: c.phy_addr, visto: iso_(upd), leitura: ult ? iso_(ult) : '', online: online };
   });
   Object.keys(out).forEach(k => { const o = out[k]; if (o.phy) o.cpe = cpe[o.phy] || null; else if (!o.erro) o.cpe = { semCpe: true }; });
   return { res: out, em: iso_(new Date()), incompleto: r1.some(r => r === undefined) || r2.some(r => r === undefined) };

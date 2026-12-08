@@ -361,7 +361,7 @@ function renderCfg(){
 const durTxt=ms=>{if(!(ms>=0))return '';const m=Math.floor(ms/6e4),d=Math.floor(m/1440),h=Math.floor(m%1440/60),mi=m%60;return (d?d+'d ':'')+(d||h?h+'h ':'')+mi+'min'};
 const listaConn=()=>filtrar(base()).filter(o=>tplOf(o.tipo)==='semconexao');
 function situacao(o){const c=CONN&&CONN.res[o.id];if(!c)return{k:'?',n:'Ainda não verificado',c:'n',ord:5};if(c.erro)return{k:'erro',n:c.erro,c:'n',ord:4};
-  const cpeOn=c.cpe&&c.cpe.visto?(Date.now()-new Date(c.cpe.visto))<=(cfg.cpeHoras||24)*36e5:null;
+  const cpeOn=c.cpe&&c.cpe.visto?(c.cpe.online===false?false:(Date.now()-new Date(c.cpe.visto))<=(cfg.cpeHoras||24)*36e5):null;
   const on=c.conectado===true;
   if(on&&cpeOn)return{k:'ambos',n:'Conectado e CPE online',c:'r',ord:0,cpeOn};
   if(on)return{k:'conn',n:'Conectado, CPE offline ou sem CPE',c:'y',ord:1,cpeOn};
@@ -378,7 +378,7 @@ function renderConn(){
   const L=listaConn();
   if(!CONN&&!connCarregando){setTimeout(carregarConn,0)}
   const topo=`<div class="ch"><h3>OS de sem conexão com o cliente conectado ou a CPE online</h3><span class="muted">${CONN?'verificado '+fd(new Date(CONN.em)):''}</span></div>`+
-    `<div class="row" style="border-bottom:1px solid #EEF0F3"><span class="muted" style="flex:1">Só OS abertas pela equipe do SAC. Conexão = status do serviço no RADIUS (Serviços do cliente). CPE online = o Hubsoft não marcou a CPE como fora do ar na última verificação (feita nas últimas ${cfg.cpeHoras||24}h; CPE fora do ar para de ser atualizada).</span><button class="btn sm" id="btnConn" ${connCarregando?'disabled':''}>${connCarregando?'Verificando…':'Verificar agora'}</button></div>`;
+    `<div class="row" style="border-bottom:1px solid #EEF0F3"><span class="muted" style="flex:1">Só OS abertas pela equipe do SAC. Conexão = status do serviço no RADIUS (Serviços do cliente). CPE online = na última verificação do Hubsoft (nas últimas ${cfg.cpeHoras||24}h) a CPE respondeu com leitura de sinal; CPE fora do ar é verificada, mas fica sem leitura.</span><button class="btn sm" id="btnConn" ${connCarregando?'disabled':''}>${connCarregando?'Verificando…':'Verificar agora'}</button></div>`;
   if(connCarregando&&!CONN)return topo+`<div class="empty loading"><img src="${$('masc').src}" alt="">Consultando a conexão de ${L.length} clientes no Hubsoft…</div>`;
   // só entram as OS em que o serviço está conectado OU a CPE está online
   const todas=L.map(o=>({o,s:situacao(o),c:CONN&&CONN.res[o.id]}));
@@ -390,7 +390,7 @@ function renderConn(){
   return topo+(fora?`<div class="row muted" style="border-bottom:1px solid #EEF0F3">${rows.length} OS com o serviço conectado ou a CPE online. ${fora} OS de sem conexão ficaram de fora por estarem com o serviço desconectado e a CPE offline ou sem CPE.</div>`:'')+tabela(['OS','Cliente','Conexão do serviço','CPE','OS cadastrada','Aberta por','Técnico'],rows.map(({o,s,c})=>{
     const agora=Date.now(),cd=c&&c.conectadoDesde?new Date(c.conectadoDesde):null,cv=c&&c.cpe&&c.cpe.visto?new Date(c.cpe.visto):null;
     const conTxt=!c||c.erro?'':c.conectado===true?`<span class="tag r">Conectado</span><div><b>há ${durTxt(agora-cd)}</b></div><div class="muted">desde ${fd(cd)}${cd&&cd>pd(o.cad)?' · conectou depois da abertura da OS':''}</div>`:c.conectado===false?`<span class="tag g">Desconectado</span>${c.desconectadoEm?`<div class="muted">desde ${fd(new Date(c.desconectadoEm))}</div>`:''}`:'<span class="tag n">Sem registro</span>';
-    const cpeTxt=!c||c.erro?'':!c.cpe||c.cpe.semCpe?'<span class="tag n">Sem CPE vinculada</span>':`<span class="tag ${s.cpeOn?'r':'g'}">${s.cpeOn?'Online':'Offline'}</span><div><b>verificada há ${durTxt(agora-cv)}</b></div><div class="muted">${esc(c.cpe.serial)}</div>`;
+    const cpeTxt=!c||c.erro?'':!c.cpe||c.cpe.semCpe?'<span class="tag n">Sem CPE vinculada</span>':`<span class="tag ${s.cpeOn?'r':'g'}">${s.cpeOn?'Online':'Offline'}</span><div><b>verificada há ${durTxt(agora-cv)}</b></div>${!s.cpeOn&&c.cpe.leitura?`<div class="muted">último sinal há ${durTxt(agora-new Date(c.cpe.leitura))}</div>`:''}<div class="muted">${esc(c.cpe.serial)}</div>`;
     lastRows.push([o.numero,o.cliId,o.cliCod,o.cliNome,c&&c.conectado===true?'Conectado':c&&c.conectado===false?'Desconectado':'',c&&c.conectado&&cd?durTxt(agora-cd):'',cd?fd(cd):'',c&&c.cpe&&!c.cpe.semCpe?(s.cpeOn?'Online':'Offline'):'Sem CPE',cv?durTxt(agora-cv):'',c&&c.cpe&&c.cpe.serial||'',c&&c.login||'',fd(pd(o.cad)),o.abertoPor,o.tecnicos.join(', ')]);
     return `<tr data-r="${lastRows.length-1}"><td class="nw"><b>${esc(o.numero)}</b></td>${cliTd(o)}<td>${conTxt}${c&&c.login?`<div class="muted">${esc(c.login)}</div>`:''}</td><td>${cpeTxt}</td><td class="nw">${fd(pd(o.cad))}</td><td>${esc(o.abertoPor)}</td><td>${o.tecnicos.length?tecs(o):'<span class="muted">Sem técnico</span>'}</td></tr>`}).join(''));
 }
