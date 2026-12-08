@@ -183,10 +183,17 @@ const st=(t,err)=>{$('status').textContent=t;$('status').className=err?'err':''}
 
 /* ---------- equipe ---------- */
 const ativos=()=>cfg.sac.filter(s=>s.ativo).map(s=>semPref(s.nome));
-function membro(nome,lista){const n=semPref(nome);if(!n)return '';
-  const L=lista||cfg.sac.filter(s=>s.ativo);
-  for(const s of L){const m=semPref(s.nome);if(n===m||(m.length>=8&&n.includes(m))||(n.length>=8&&m.includes(n)))return s.nome}
-  for(const s of L){const m=semPref(s.nome);if(n.length>=10&&m.length>=10&&n.split(' ')[0]===m.split(' ')[0]&&lev(n,m)<=2)return s.nome}
+let memoSig='',memo=new Map();
+function membro(nome,lista){
+  if(lista)return membro_(nome,lista.map(s=>[s.nome,semPref(s.nome)]));
+  const L=cfg.sac.filter(s=>s.ativo),sig=L.map(s=>s.nome).join('|');
+  if(sig!==memoSig){memoSig=sig;memo=new Map();memo.L=L.map(s=>[s.nome,semPref(s.nome)])}
+  const k=String(nome||'');if(memo.has(k))return memo.get(k);
+  const r=membro_(k,memo.L);memo.set(k,r);return r}
+function membro_(nome,L){const n=semPref(nome);if(!n)return '';
+  for(const [nm,m] of L){if(n===m||(m.length>=8&&n.includes(m))||(n.length>=8&&m.includes(n)))return nm}
+  const f=n.split(' ')[0];
+  for(const [nm,m] of L){if(n.length>=10&&m.length>=10&&f===m.split(' ')[0]&&lev(n,m)<=2)return nm}
   return ''}
 /* tolera erro de digitação no cadastro do usuário no Hubsoft (ex.: EMANULLI × EMANUELLI) */
 function lev(a,b){if(Math.abs(a.length-b.length)>2)return 9;let p=[...Array(b.length+1).keys()];
