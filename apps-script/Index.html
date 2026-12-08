@@ -137,26 +137,29 @@ body.dim .lbl,body.dim .ch h3{color:#D9D1E6}body.dim .tag.p{background:#4B3D5E;c
 <script>
 {
 const TPLS={
-  instabilidade:{n:'Instabilidade',f:['protocolo','referencia','contato','descricao']},
+  semconexao:{n:'Sem conexão',f:['protocolo','localizacao','contato','descricao']},
+  instabilidade:{n:'Instabilidade',f:['protocolo','localizacao','contato','descricao']},
+  comodo:{n:'Mudança de cômodo',f:['protocolo','localizacao','retirado','instalado','valor','pagamento','trocaModem']},
+  troca:{n:'Troca de equipamento',f:['protocolo','localizacao','contato','equipamento','outroEquip','linhaTel','motivo']},
   voip:{n:'Reconfiguração VoIP',f:['protocolo','contato','motivo']},
-  troca:{n:'Troca de equipamento',f:['protocolo','referencia','contato','equipamento','motivo']},
-  comodo:{n:'Mudança de cômodo',f:['retirado','instalado','valor','pagamento','trocaModem','protocolo','referencia','contato']},
-  cabo:{n:'Entrega de cabo',f:['protocolo','referencia','contato','material','motivo']},
-  semconexao:{n:'Sem conexão',f:['contato','protocolo','descricao']}
+  cabo:{n:'Entrega de cabo de rede',f:['protocolo','localizacao','contato','tamanho','motivo']},
+  reparo:{n:'Reparo / readequação',f:['protocolo','localizacao','contato','descricao']}
 };
 const FIELDS={
-  protocolo:['Protocolo','protocolo'],
-  contato:['Contato','contato, telefone, fone, celular, whatsapp'],
-  referencia:['Ponto de referência','ponto de refer, referencia, localizacao'],
-  descricao:['Descrição do problema','descricao, problema, relato'],
-  motivo:['Motivo','motivo'],
-  equipamento:['Equipamento atual','equipamento, modem atual'],
-  retirado:['Será retirado','retirad'],
-  instalado:['Será instalado','instalad'],
-  valor:['Valor cobrado','valor'],
-  pagamento:['Forma de pagamento','pagamento'],
-  trocaModem:['Troca de modem?','troca de modem, troca modem'],
-  material:['Material','material']
+  protocolo:['Protocolo','protocolo','obrigatório: protocolo de atendimento do UpChat'],
+  localizacao:['Localização no mapa','localizacao, mapa, coordenada','latitude e longitude válidas ou link do Google Maps'],
+  contato:['Contato','contato, telefone, celular, whatsapp','ao menos 2 números de telefone'],
+  descricao:['Descrição do problema','descricao, problema, relato','mais de 3 palavras, sem só repetir o título'],
+  motivo:['Motivo','motivo','preenchido'],
+  equipamento:['Equipamento atual','equipamento atual, modem atual','modelo do modem (ex.: Huawei V5)'],
+  outroEquip:['Possui outro equipamento?','outro equipamento, possui outro','mikrotik, roteador, mesh, repetidor, switch ou não'],
+  linhaTel:['Tem linha telefônica?','linha telefonica, linha de telefone, tem telefone','sim ou não'],
+  retirado:['Será retirado','retirad','preenchido'],
+  instalado:['Será instalado','instalad','preenchido'],
+  valor:['Valor cobrado','valor','preenchido'],
+  pagamento:['Forma de pagamento','pagamento','preenchido'],
+  trocaModem:['Troca de modem?','troca de modem, troca modem','sim ou não'],
+  tamanho:['Tamanho','tamanho, metragem','metragem do cabo (com número)']
 };
 let cfg={sac:[],tipos:{},diasAberta:7,horasDup:48,diasDup:30,sin:{}};
 let ALL=[],loaded=false,view='todas',lastRows=[];
@@ -187,34 +190,46 @@ function guess(t){t=norm(t);
   if(/comodo/.test(t))return 'comodo';
   if(/cabo/.test(t))return 'cabo';
   if(/troca/.test(t)&&/equip|modem|onu|ont|roteador/.test(t))return 'troca';
+  if(/reparo|readequa/.test(t))return 'reparo';
   return '';}
 const tplOf=t=>t in cfg.tipos?cfg.tipos[t]:guess(t);
+const vazio=v=>!String(v||'').replace(/[\s\-–—_.:|()\[\]?]/g,'');
+/* acha a linha do campo (rótulo antes de ":" ou "?") e devolve o que vem depois; null = rótulo sem conteúdo; undefined = rótulo ausente */
 function fieldVal(lines,keys,every){
-  for(let i=0;i<lines.length;i++){const L=lines[i],ix=L.indexOf(':');if(ix<0)continue;
-    const lab=norm(L.slice(0,ix).replace(/[^\p{L}\p{N}\s?]/gu,' '));
+  for(let i=0;i<lines.length;i++){const L=lines[i],m=L.match(/[:?]/);if(!m)continue;
+    const lab=norm(L.slice(0,m.index).replace(/[^\p{L}\p{N}\s]/gu,' '));
     if(!keys.some(k=>lab.includes(k)))continue;
-    let v=L.slice(ix+1).trim();
-    if(!v.replace(/[\s\-–—_.:|()\[\]x]/gi,'')){
-      const nx=(lines[i+1]||'').trim(),j=nx.indexOf(':'),nl=j>=0?norm(nx.slice(0,j)):'';
+    let v=L.slice(m.index+1).replace(/^\s*:/,'').trim();
+    if(vazio(v)){const nx=(lines[i+1]||'').trim(),j=nx.search(/[:?]/),nl=j>=0?norm(nx.slice(0,j)):'';
       if(nx&&!(j>=0&&every.some(k=>nl.includes(k))))v=nx;}
-    if(v.replace(/[\s\-–—_.:|()\[\]]/g,''))return v;
-    return null;}
+    return vazio(v)?null:v;}
   return undefined;}
-function addr(txt){
-  const t=txt.replace(/https?:\/\/\S+/g,' ');
-  const cep=/cep\D{0,4}\d{5}-?\d{3}/i.test(t)||/(^|[^\d-])\d{5}-\d{3}(?![\d-])/.test(t)||/(^|\D)\d{8}(?!\d)/.test(t.replace(/(\d{2})?9?\d{4}-?\d{4}/g,m=>m.length>=10?'':m));
-  const m=t.match(/(^|[\s:,])(rua|r\.|av\.?|avenida|travessa|tv\.|rodovia|rod\.|estrada|alameda|al\.|servid[aã]o|pra[cç]a|marginal)\s+[^\n]*/i);
-  const rua=!!m;let num=false;
-  if(m){const s=m[0].replace(/cep\D{0,4}\d{5}-?\d{3}/i,'').replace(/\d{5}-?\d{3}/,'');num=/\b(n[º°o.]?\s*)?\d{1,5}\b|\bs\/?n\b/i.test(s.slice(m[2].length+1))}
-  const loc=/maps\.app\.goo\.gl|google\.[a-z.]+\/maps|-?\d{1,2}\.\d{4,}\s*,\s*-?\d{1,3}\.\d{4,}/i.test(txt);
-  return{rua,num,cep,loc};}
+const MAPS=/(https?:\/\/)?(maps\.app\.goo\.gl\/[A-Za-z0-9]+|goo\.gl\/maps\/[A-Za-z0-9]+|(www\.)?google\.[a-z.]+\/maps[^\s]*|maps\.google\.[a-z.]+[^\s]*)/i;
+function coordOk(t){const re=/(-?\d{1,2}[.,]\d{3,})[\s,;]+(-?\d{1,3}[.,]\d{3,})/g;let m;
+  while((m=re.exec(t))){const a=+m[1].replace(',','.'),b=+m[2].replace(',','.');if(a>=-34&&a<=6&&b>=-74&&b<=-32)return true}return false}
+const telefones=t=>(String(t).replace(/(\d)[\s.\-()]+(?=\d)/g,'$1').match(/\d{8,13}/g)||[]).length;
+const PARADAS=new Set('cliente clientes esta estao o a os as de da do das dos e no na em com que relata informa informou relatou sem conexao falta los instabilidade problema'.split(' '));
+const VALIDA={
+  protocolo:v=>/\d{10,}/.test(v.replace(/[\s.\-]/g,''))||'sem número de protocolo',
+  localizacao:v=>MAPS.test(v)||coordOk(v)||'sem link do Maps ou coordenadas válidas',
+  contato:v=>telefones(v)>=2||'menos de 2 números',
+  descricao:(v,o)=>{const w=norm(v).split(/[^a-z0-9]+/).filter(x=>x.length>1);if(w.length<=3)return 'com 3 palavras ou menos';
+    const tit=new Set(norm(o.tipo).split(/[^a-z0-9]+/));return w.filter(x=>!PARADAS.has(x)&&!tit.has(x)).length>=2||'só repete o título'},
+  linhaTel:v=>/\b(sim|nao|s|n)\b/.test(norm(v))||'responder sim ou não',
+  trocaModem:v=>/\b(sim|nao|s|n)\b/.test(norm(v))||'responder sim ou não',
+  tamanho:v=>/\d/.test(v)||'sem a metragem'
+};
 function checkTpl(o){
   const k=tplOf(o.tipo);if(!k||!TPLS[k])return null;
-  const txt=o.desc||'',lines=txt.split(/\r?\n/),every=Object.keys(FIELDS).flatMap(kw),miss=[];
-  for(const f of TPLS[k].f){const v=fieldVal(lines,kw(f),every);if(v===undefined)miss.push(FIELDS[f][0]+' ausente');else if(v===null)miss.push(FIELDS[f][0]+' vazio');}
-  const a=addr(txt);
-  if(!a.rua)miss.push('Endereço sem rua');if(!a.num&&a.rua)miss.push('Endereço sem número');if(!a.cep)miss.push('Endereço sem CEP');
-  return{k,miss,loc:a.loc};}
+  const txt=o.desc||'',lines=txt.split(/\r?\n/),every=Object.keys(FIELDS).flatMap(kw),miss=[];let ok=0,protoOk=true;
+  for(const f of TPLS[k].f){
+    let v=fieldVal(lines,kw(f),every),r;
+    if(f==='localizacao'&&(MAPS.test(txt)||coordOk(txt.replace(/https?:\/\/\S+/g,' '))))r=true;   // vale em qualquer ponto do texto
+    else if(v===undefined)r='ausente';else if(v===null)r='vazio';else r=VALIDA[f]?VALIDA[f](v,o):true;
+    if(r===true)ok++;else{miss.push(FIELDS[f][0]+': '+r);if(f==='protocolo')protoOk=false}}
+  const n=TPLS[k].f.length,pct=Math.round(ok/n*100);
+  const fail=!protoOk||(n>=4?ok/n<0.8:ok<n);
+  return{k,miss,ok,n,pct,fail,loc:MAPS.test(txt)||coordOk(txt)};}
 
 /* ---------- filtros ---------- */
 function base(){return ALL.filter(doSac)}
@@ -244,7 +259,7 @@ function anDup(L){const H=cfg.horasDup*3600e3,lim=Date.now()-cfg.diasDup*864e5,b
     for(let i=1;i<l.length;i++){const d=pd(l[i].cad)-pd(l[i-1].cad);if(d<H){flag.add(l[i]);flag.add(l[i-1]);minh=Math.min(minh,d)}}
     if(flag.size)out.push({o:l[0],nome:l[0].cliNome,os:l.filter(x=>flag.has(x)),h:minh/3600e3})}
   return out.sort((a,b)=>a.h-b.h)}
-const anTpl=L=>L.map(o=>({o,c:checkTpl(o)})).filter(x=>x.c&&x.c.miss.length);
+const anTpl=L=>L.map(o=>({o,c:checkTpl(o)})).filter(x=>x.c&&x.c.fail);
 const anOld=L=>{const lim=Date.now()-cfg.diasAberta*864e5;return L.filter(o=>pd(o.cad)<lim).sort((a,b)=>pd(a.cad)-pd(b.cad))};
 const anTec=L=>L.filter(o=>o.tecnicos.some(t=>membro(t)));
 
@@ -278,9 +293,9 @@ function render(){
     h=cab('Clientes com 2 ou mais OS em menos de '+cfg.horasDup+'h',`cadastradas nos últimos ${cfg.diasDup} dias`)+tabela(['OS','Tipo','Status','Cadastrada','Aberta por','Técnico'],D.map(g=>`<tr class="grp"><td colspan="6">${esc(g.nome)} · ${esc(cliIds(g.o))} <span class="tag o">${g.os.length} OS · ${g.h<1?Math.round(g.h*60)+' min':g.h.toFixed(1)+' h'} entre elas</span></td></tr>`+g.os.map(o=>{lastRows.push([g.o.cliId,g.o.cliCod,g.nome,o.numero,o.tipo,fd(pd(o.cad)),membro(o.abertoPor),o.status]);
       return `<tr>${osTd(o)}<td>${esc(o.status)}</td><td class="nw">${fd(pd(o.cad))}</td><td>${esc(membro(o.abertoPor))}</td><td>${tecs(o)}</td></tr>`}).join('')).join(''));
   }else if(view==='tpl'){
-    lastRows=[['OS','Tipo','ID do cliente','Código do cliente','Cliente','Template','Faltando','Cadastrada','Aberta por']];
-    h=cab('OS fora do template','vale o conteúdo, não o texto exato; endereço precisa de rua, número e CEP')+tabela(['OS','Tipo','Cliente','O que falta','Cadastrada','Aberta por'],T.map(({o,c})=>{lastRows.push([o.numero,o.tipo,o.cliId,o.cliCod,o.cliNome,TPLS[c.k].n,c.miss.join('; '),fd(pd(o.cad)),membro(o.abertoPor)]);
-      return `<tr>${osTd(o)}${cliTd(o)}<td>${c.miss.map(m=>`<span class="tag o">${esc(m)}</span>`).join('')}${c.loc?'<span class="tag g">com localização</span>':''}${desc(o)}</td><td class="nw">${fd(pd(o.cad))}</td><td>${esc(membro(o.abertoPor))}</td></tr>`}).join(''));
+    lastRows=[['OS','Tipo','ID do cliente','Código do cliente','Cliente','Template','Itens certos','Problemas','Cadastrada','Aberta por']];
+    h=cab('OS fora do template','protocolo é obrigatório; templates com 4 itens ou mais precisam de 80% dos itens certos, os menores de todos')+tabela(['OS','Tipo','Cliente','O que está errado','Cadastrada','Aberta por'],T.map(({o,c})=>{lastRows.push([o.numero,o.tipo,o.cliId,o.cliCod,o.cliNome,TPLS[c.k].n,`${c.ok}/${c.n} (${c.pct}%)`,c.miss.join('; '),fd(pd(o.cad)),membro(o.abertoPor)]);
+      return `<tr>${osTd(o)}${cliTd(o)}<td><div class="muted" style="margin-bottom:3px">${esc(TPLS[c.k].n)} · ${c.ok}/${c.n} itens certos (${c.pct}%)</div>${c.miss.map(m=>`<span class="tag o">${esc(m)}</span>`).join('')}${desc(o)}</td><td class="nw">${fd(pd(o.cad))}</td><td>${esc(membro(o.abertoPor))}</td></tr>`}).join(''));
   }else if(view==='old'){
     lastRows=[['OS','Tipo','ID do cliente','Código do cliente','Cliente','Status','Cadastrada','Dias aberta','Aberta por','Técnico']];
     h=cab(`OS abertas há mais de ${cfg.diasAberta} dias`,'mais antigas primeiro')+tabela(['OS','Tipo','Cliente','Status','#Dias','Cadastrada','Aberta por','Técnico'],O.map(o=>{const d=Math.floor((Date.now()-pd(o.cad))/864e5);lastRows.push([o.numero,o.tipo,o.cliId,o.cliCod,o.cliNome,o.status,fd(pd(o.cad)),d,membro(o.abertoPor),o.tecnicos.join(', ')]);
@@ -315,7 +330,7 @@ function renderCfg(){
       `<div class="f"><span class="lbl">Duplicada se o intervalo for menor que (horas)</span><input class="inp" type="number" min="1" id="rHoras" value="${cfg.horasDup}"></div>`+
       `<div class="f"><span class="lbl">Procurar duplicadas nos últimos (dias)</span><input class="inp" type="number" min="1" id="rDup" value="${cfg.diasDup}"></div></div>`+
       cab('Palavras aceitas em cada campo','separe por vírgula')+tabela(['Campo','Palavras'],Object.entries(FIELDS).map(([k,v])=>`<tr><td class="nw">${v[0]}</td><td><input class="inp" style="width:100%" data-sin="${k}" value="${esc(cfg.sin[k]??v[1])}"></td></tr>`).join(''))+
-      cab('Templates')+tabela(['Template','Campos exigidos'],Object.values(TPLS).map(t=>`<tr><td class="nw">${t.n}</td><td>${t.f.map(f=>FIELDS[f][0]).join(', ')}, endereço completo</td></tr>`).join(''));
+      cab('Templates','protocolo é obrigatório; com 4 itens ou mais, precisa de 80% certos; com menos, todos')+tabela(['Template','#Itens','Itens'],Object.values(TPLS).map(t=>`<tr><td class="nw">${t.n}</td><td class="num">${t.f.length}</td><td>${t.f.map(f=>FIELDS[f][0]).join(', ')}</td></tr>`).join(''))+cab('O que conta como preenchido')+tabela(['Item','Regra'],Object.values(FIELDS).map(f=>`<tr><td class="nw">${f[0]}</td><td>${f[2]}</td></tr>`).join(''));
   }
   $('view').innerHTML=h;
 }
