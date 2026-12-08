@@ -117,11 +117,11 @@ const pd_ = s => {
 const iso_ = d => d ? Utilities.formatDate(d, 'America/Sao_Paulo', "yyyy-MM-dd'T'HH:mm:ss") : '';
 function cliente_(o) {
   const d = o.dados_cliente;
-  if (d && typeof d === 'object' && d.codigo_cliente) return { cod: String(d.codigo_cliente), nome: d.nome_razaosocial || '' };
+  if (d && typeof d === 'object' && (d.codigo_cliente || d.id_cliente)) return { id: String(d.id_cliente || ''), cod: String(d.codigo_cliente || ''), nome: d.nome_razaosocial || '' };
   const c = o.cliente;
-  if (c && typeof c === 'object') return { cod: String(c.codigo_cliente || ''), nome: c.nome_razaosocial || '' };
+  if (c && typeof c === 'object') return { id: String(c.id_cliente || ''), cod: String(c.codigo_cliente || ''), nome: c.nome_razaosocial || '' };
   const m = String(c || '').match(/^\((\d+)\)\s*(.*)$/);
-  return m ? { cod: m[1], nome: m[2] } : { cod: '', nome: String(c || '') };
+  return m ? { id: '', cod: m[1], nome: m[2] } : { id: '', cod: '', nome: String(c || '') };
 }
 const tecs_ = t => (Array.isArray(t) ? t : []).map(x => (x && (x.name || x.nome)) || '').filter(Boolean).map(s => s.trim());
 
@@ -158,14 +158,14 @@ function buscarOsAbertas_() {
 /** Dados para a página. Em cache por 10 minutos; forcar=true busca de novo. */
 function carregarDados(forcar) {
   const inicio = Date.now(), cache = CacheService.getScriptCache();
-  if (!forcar) { const c = lerCache_(cache, 'dados_os'); if (c) return c; }
+  if (!forcar) { const c = lerCache_(cache, 'dados_os_v2'); if (c) return c; }
 
   const os = buscarOsAbertas_().map(o => {
     const c = cliente_(o);
     return {
       id: o.id_ordem_servico, numero: String(o.numero || ''), tipo: o.tipo || '', status: o.status || '',
       cad: iso_(pd_(o.data_cadastro)), prog: iso_(pd_(o.data_inicio_programado)), desc: o.descricao_abertura || '',
-      cliCod: c.cod, cliNome: c.nome, tecnicos: tecs_(o.tecnicos), protocolo: (o.atendimento && o.atendimento.protocolo) || '', abertoPor: ''
+      cliId: c.id, cliCod: c.cod, cliNome: c.nome, tecnicos: tecs_(o.tecnicos), protocolo: (o.atendimento && o.atendimento.protocolo) || '', abertoPor: ''
     };
   });
 
@@ -199,7 +199,7 @@ function carregarDados(forcar) {
   os.forEach(o => { const i = mapa.m[o.id]; if (i != null) o.abertoPor = mapa.n[i]; });
 
   const dados = { os: os, geradoEm: iso_(new Date()), avisos: avisos };
-  if (!avisos.length) gravarCache_(cache, 'dados_os', dados, 600);
+  if (!avisos.length) gravarCache_(cache, 'dados_os_v2', dados, 600);
   return dados;
 }
 

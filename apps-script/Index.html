@@ -126,7 +126,7 @@ body.dim .lbl,body.dim .ch h3{color:#D9D1E6}body.dim .tag.p{background:#4B3D5E;c
       <div class="f"><span class="lbl">Técnico</span><select class="sel" id="fTec"><option value="">Todos</option></select></div>
       <div class="f"><span class="lbl">Cadastrada de</span><input class="inp" type="date" id="fDe"></div>
       <div class="f"><span class="lbl">até</span><input class="inp" type="date" id="fAte"></div>
-      <div class="f q"><span class="lbl">Buscar</span><input class="inp" type="search" id="fQ" placeholder="Número da OS, cliente, descrição…"></div>
+      <div class="f q"><span class="lbl">Buscar</span><input class="inp" type="search" id="fQ" placeholder="Número da OS, cliente, ID do cliente, descrição…"></div>
       <button class="btn sec" id="btnLimpar">Limpar filtros</button>
     </div>
     <div id="view"></div>
@@ -226,7 +226,7 @@ function filtrar(L){
     if(F.st&&o.status!==F.st)return false;
     if(F.tec&&!o.tecnicos.includes(F.tec))return false;
     const d=pd(o.cad);if(de&&d<de)return false;if(ate&&d>ate)return false;
-    if(q&&!norm([o.numero,o.cliCod,o.cliNome,o.tipo,o.desc,o.abertoPor,o.tecnicos.join(' ')].join(' ')).includes(q))return false;
+    if(q&&!norm([o.numero,o.cliId,o.cliCod,o.cliNome,o.tipo,o.desc,o.abertoPor,o.tecnicos.join(' ')].join(' ')).includes(q))return false;
     return true})}
 function opcoes(){
   const B=base(),uniq=a=>[...new Set(a.filter(Boolean))].sort((x,y)=>x.localeCompare(y,'pt'));
@@ -238,11 +238,11 @@ function opcoes(){
 
 /* ---------- análises ---------- */
 function anDup(L){const H=cfg.horasDup*3600e3,lim=Date.now()-cfg.diasDup*864e5,by={};
-  L.forEach(o=>{if(o.cliCod&&pd(o.cad)>=lim)(by[o.cliCod]??=[]).push(o)});
+  L.forEach(o=>{const k=o.cliId||o.cliCod;if(k&&pd(o.cad)>=lim)(by[k]??=[]).push(o)});
   const out=[];
   for(const k in by){const l=by[k].sort((a,b)=>pd(a.cad)-pd(b.cad)),flag=new Set();let minh=Infinity;
     for(let i=1;i<l.length;i++){const d=pd(l[i].cad)-pd(l[i-1].cad);if(d<H){flag.add(l[i]);flag.add(l[i-1]);minh=Math.min(minh,d)}}
-    if(flag.size)out.push({cod:k,nome:l[0].cliNome,os:l.filter(x=>flag.has(x)),h:minh/3600e3})}
+    if(flag.size)out.push({o:l[0],nome:l[0].cliNome,os:l.filter(x=>flag.has(x)),h:minh/3600e3})}
   return out.sort((a,b)=>a.h-b.h)}
 const anTpl=L=>L.map(o=>({o,c:checkTpl(o)})).filter(x=>x.c&&x.c.miss.length);
 const anOld=L=>{const lim=Date.now()-cfg.diasAberta*864e5;return L.filter(o=>pd(o.cad)<lim).sort((a,b)=>pd(a.cad)-pd(b.cad))};
@@ -251,7 +251,8 @@ const anTec=L=>L.filter(o=>o.tecnicos.some(t=>membro(t)));
 /* ---------- render ---------- */
 const tecs=o=>esc(o.tecnicos.join(', '));
 const osTd=o=>`<td class="nw"><b>${esc(o.numero)}</b></td><td>${esc(o.tipo)}</td>`;
-const cliTd=o=>`<td>${esc(o.cliNome)}<div class="muted">${esc(o.cliCod)}</div></td>`;
+const cliIds=o=>[o.cliId?'ID '+o.cliId:'',o.cliCod?'Código '+o.cliCod:''].filter(Boolean).join(' · ');
+const cliTd=o=>`<td>${esc(o.cliNome)}<div class="muted nw">${esc(cliIds(o))}</div></td>`;
 const desc=o=>`<details><summary>Ver descrição</summary><pre class="d">${esc(o.desc||'(sem descrição)')}</pre></details>`;
 const tabela=(head,rows)=>rows?`<div class="scroll"><table class="stack"><thead><tr>${head.map(h=>`<th${h.startsWith('#')?' class="num"':''}>${esc(h.replace('#',''))}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="empty">Nenhuma OS encontrada com esses filtros.</div>';
 const cab=(t,extra)=>`<div class="ch"><h3>${t}</h3><span class="muted">${extra||''}</span></div>`;
@@ -269,25 +270,25 @@ function render(){
   document.querySelector('.kpi[data-v=dup]').classList.toggle('alert',D.length>0);
   let h='';
   if(view==='todas'){
-    lastRows=[['OS','Tipo','Cliente','Código','Status','Cadastrada','Aberta por','Técnico']];
-    h=cab('Todas as OS abertas pelo SAC',`${L.length} OS`)+tabela(['OS','Tipo','Cliente','Status','Cadastrada','Aberta por','Técnico'],L.slice().sort((a,b)=>pd(b.cad)-pd(a.cad)).map(o=>{lastRows.push([o.numero,o.tipo,o.cliNome,o.cliCod,o.status,fd(pd(o.cad)),membro(o.abertoPor),o.tecnicos.join(', ')]);
+    lastRows=[['OS','Tipo','ID do cliente','Código do cliente','Cliente','Status','Cadastrada','Aberta por','Técnico']];
+    h=cab('Todas as OS abertas pelo SAC',`${L.length} OS`)+tabela(['OS','Tipo','Cliente','Status','Cadastrada','Aberta por','Técnico'],L.slice().sort((a,b)=>pd(b.cad)-pd(a.cad)).map(o=>{lastRows.push([o.numero,o.tipo,o.cliId,o.cliCod,o.cliNome,o.status,fd(pd(o.cad)),membro(o.abertoPor),o.tecnicos.join(', ')]);
       return `<tr>${osTd(o)}${cliTd(o)}<td>${esc(o.status)}</td><td class="nw">${fd(pd(o.cad))}</td><td>${esc(membro(o.abertoPor))}</td><td>${tecs(o)}</td></tr>`}).join(''));
   }else if(view==='dup'){
-    lastRows=[['Código','Cliente','OS','Tipo','Cadastrada','Aberta por','Status']];
-    h=cab('Clientes com 2 ou mais OS em menos de '+cfg.horasDup+'h',`cadastradas nos últimos ${cfg.diasDup} dias`)+tabela(['OS','Tipo','Status','Cadastrada','Aberta por','Técnico'],D.map(g=>`<tr class="grp"><td colspan="6">${esc(g.nome)} · código ${esc(g.cod)} <span class="tag o">${g.os.length} OS · ${g.h<1?Math.round(g.h*60)+' min':g.h.toFixed(1)+' h'} entre elas</span></td></tr>`+g.os.map(o=>{lastRows.push([g.cod,g.nome,o.numero,o.tipo,fd(pd(o.cad)),membro(o.abertoPor),o.status]);
+    lastRows=[['ID do cliente','Código do cliente','Cliente','OS','Tipo','Cadastrada','Aberta por','Status']];
+    h=cab('Clientes com 2 ou mais OS em menos de '+cfg.horasDup+'h',`cadastradas nos últimos ${cfg.diasDup} dias`)+tabela(['OS','Tipo','Status','Cadastrada','Aberta por','Técnico'],D.map(g=>`<tr class="grp"><td colspan="6">${esc(g.nome)} · ${esc(cliIds(g.o))} <span class="tag o">${g.os.length} OS · ${g.h<1?Math.round(g.h*60)+' min':g.h.toFixed(1)+' h'} entre elas</span></td></tr>`+g.os.map(o=>{lastRows.push([g.o.cliId,g.o.cliCod,g.nome,o.numero,o.tipo,fd(pd(o.cad)),membro(o.abertoPor),o.status]);
       return `<tr>${osTd(o)}<td>${esc(o.status)}</td><td class="nw">${fd(pd(o.cad))}</td><td>${esc(membro(o.abertoPor))}</td><td>${tecs(o)}</td></tr>`}).join('')).join(''));
   }else if(view==='tpl'){
-    lastRows=[['OS','Tipo','Template','Faltando','Cadastrada','Aberta por']];
-    h=cab('OS fora do template','vale o conteúdo, não o texto exato; endereço precisa de rua, número e CEP')+tabela(['OS','Tipo','O que falta','Cadastrada','Aberta por'],T.map(({o,c})=>{lastRows.push([o.numero,o.tipo,TPLS[c.k].n,c.miss.join('; '),fd(pd(o.cad)),membro(o.abertoPor)]);
-      return `<tr>${osTd(o)}<td>${c.miss.map(m=>`<span class="tag o">${esc(m)}</span>`).join('')}${c.loc?'<span class="tag g">com localização</span>':''}${desc(o)}</td><td class="nw">${fd(pd(o.cad))}</td><td>${esc(membro(o.abertoPor))}</td></tr>`}).join(''));
+    lastRows=[['OS','Tipo','ID do cliente','Código do cliente','Cliente','Template','Faltando','Cadastrada','Aberta por']];
+    h=cab('OS fora do template','vale o conteúdo, não o texto exato; endereço precisa de rua, número e CEP')+tabela(['OS','Tipo','Cliente','O que falta','Cadastrada','Aberta por'],T.map(({o,c})=>{lastRows.push([o.numero,o.tipo,o.cliId,o.cliCod,o.cliNome,TPLS[c.k].n,c.miss.join('; '),fd(pd(o.cad)),membro(o.abertoPor)]);
+      return `<tr>${osTd(o)}${cliTd(o)}<td>${c.miss.map(m=>`<span class="tag o">${esc(m)}</span>`).join('')}${c.loc?'<span class="tag g">com localização</span>':''}${desc(o)}</td><td class="nw">${fd(pd(o.cad))}</td><td>${esc(membro(o.abertoPor))}</td></tr>`}).join(''));
   }else if(view==='old'){
-    lastRows=[['OS','Tipo','Cliente','Status','Cadastrada','Dias aberta','Aberta por','Técnico']];
-    h=cab(`OS abertas há mais de ${cfg.diasAberta} dias`,'mais antigas primeiro')+tabela(['OS','Tipo','Cliente','Status','#Dias','Cadastrada','Aberta por','Técnico'],O.map(o=>{const d=Math.floor((Date.now()-pd(o.cad))/864e5);lastRows.push([o.numero,o.tipo,o.cliNome,o.status,fd(pd(o.cad)),d,membro(o.abertoPor),o.tecnicos.join(', ')]);
+    lastRows=[['OS','Tipo','ID do cliente','Código do cliente','Cliente','Status','Cadastrada','Dias aberta','Aberta por','Técnico']];
+    h=cab(`OS abertas há mais de ${cfg.diasAberta} dias`,'mais antigas primeiro')+tabela(['OS','Tipo','Cliente','Status','#Dias','Cadastrada','Aberta por','Técnico'],O.map(o=>{const d=Math.floor((Date.now()-pd(o.cad))/864e5);lastRows.push([o.numero,o.tipo,o.cliId,o.cliCod,o.cliNome,o.status,fd(pd(o.cad)),d,membro(o.abertoPor),o.tecnicos.join(', ')]);
       return `<tr>${osTd(o)}${cliTd(o)}<td>${esc(o.status)}</td><td class="num"><b>${d}</b></td><td class="nw">${fd(pd(o.cad))}</td><td>${esc(membro(o.abertoPor))}</td><td>${tecs(o)}</td></tr>`}).join(''));
   }else if(view==='tec'){
-    lastRows=[['OS','Tipo','Técnico','Status','Cadastrada','Aberta por']];
-    h=cab('OS com atendente do SAC como técnico')+tabela(['OS','Tipo','Técnico','Status','Cadastrada','Aberta por'],C.map(o=>{lastRows.push([o.numero,o.tipo,o.tecnicos.join(', '),o.status,fd(pd(o.cad)),membro(o.abertoPor)]);
-      return `<tr>${osTd(o)}<td><span class="tag p">${tecs(o)}</span></td><td>${esc(o.status)}</td><td class="nw">${fd(pd(o.cad))}</td><td>${esc(membro(o.abertoPor))}</td></tr>`}).join(''));
+    lastRows=[['OS','Tipo','ID do cliente','Código do cliente','Cliente','Técnico','Status','Cadastrada','Aberta por']];
+    h=cab('OS com atendente do SAC como técnico')+tabela(['OS','Tipo','Cliente','Técnico','Status','Cadastrada','Aberta por'],C.map(o=>{lastRows.push([o.numero,o.tipo,o.cliId,o.cliCod,o.cliNome,o.tecnicos.join(', '),o.status,fd(pd(o.cad)),membro(o.abertoPor)]);
+      return `<tr>${osTd(o)}${cliTd(o)}<td><span class="tag p">${tecs(o)}</span></td><td>${esc(o.status)}</td><td class="nw">${fd(pd(o.cad))}</td><td>${esc(membro(o.abertoPor))}</td></tr>`}).join(''));
   }
   $('view').innerHTML=h;
 }
