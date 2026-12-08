@@ -20,6 +20,7 @@ function cfgPadrao_() {
 function doGet() {
   return HtmlService.createHtmlOutputFromFile('Index')
     .setTitle('OS de SAC')
+    .setFaviconUrl('https://eliabepereira-capitalfibra.github.io/auditoria-os/assets/favicon-64.png')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
