@@ -174,13 +174,18 @@ function carregarDados(forcar) {
   const sem = os.filter(o => mapa.m[o.id] == null && o.cliCod);
   const avisos = [];
   if (sem.length) {
+    // 1º pelo protocolo do atendimento (exato e traz o usuário de abertura); sem protocolo, pelo cliente.
+    // data_fim é amanhã: com data_fim = hoje a API não devolve os atendimentos abertos hoje.
+    const amanha = ymd_(new Date(Date.now() + 864e5));
+    const protos = [...new Set(sem.map(o => o.protocolo).filter(Boolean))];
     const porCli = {};
-    sem.forEach(o => { const d = new Date(o.cad); if (!porCli[o.cliCod] || d < porCli[o.cliCod]) porCli[o.cliCod] = d; });
+    sem.filter(o => !o.protocolo).forEach(o => { const d = new Date(o.cad); if (!porCli[o.cliCod] || d < porCli[o.cliCod]) porCli[o.cliCod] = d; });
     const clientes = Object.keys(porCli);
-    const reqs = clientes.map(cod => req_('/api/v1/integracao/cliente/atendimento', {
-      busca: 'codigo_cliente', termo_busca: cod, limit: 100,
-      data_inicio: ymd_(new Date(porCli[cod].getTime() - 3 * 864e5)), data_fim: ymd_(new Date())
-    }));
+    const reqs = protos.map(pr => req_('/api/v1/integracao/cliente/atendimento', { busca: 'protocolo', termo_busca: pr, limit: 5 }))
+      .concat(clientes.map(cod => req_('/api/v1/integracao/cliente/atendimento', {
+        busca: 'codigo_cliente', termo_busca: cod, limit: 100,
+        data_inicio: ymd_(new Date(porCli[cod].getTime() - 3 * 864e5)), data_fim: amanha
+      })));
     const res = fetchAll_(reqs, inicio + LIMITE_MS);
     res.forEach(r => (r && r.atendimentos || []).forEach(a => (a.ordens_servico || []).forEach(x => {
       const nome = String(x.usuario_abertura || a.usuario_abertura || '').trim();
@@ -189,7 +194,7 @@ function carregarDados(forcar) {
       mapa.m[x.id_ordem_servico] = idx[nome];
     })));
     const faltam = res.filter(r => r === undefined).length;
-    if (faltam) avisos.push('Ainda falta identificar quem abriu as OS de ' + faltam + ' clientes. Clique em Atualizar para continuar.');
+    if (faltam) avisos.push('Ainda falta identificar quem abriu ' + faltam + ' OS ou clientes. Clique em Atualizar para continuar.');
     if (res.some(r => r && r.__erro)) avisos.push('Algumas consultas ao Hubsoft falharam.');
   }
   // mantém na memória só as OS que continuam abertas
