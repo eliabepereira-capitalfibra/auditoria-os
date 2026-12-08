@@ -380,10 +380,14 @@ function renderConn(){
   const topo=`<div class="ch"><h3>OS de sem conexão com o cliente conectado ou a CPE online</h3><span class="muted">${CONN?'verificado '+fd(new Date(CONN.em)):''}</span></div>`+
     `<div class="row" style="border-bottom:1px solid #EEF0F3"><span class="muted" style="flex:1">Só OS abertas pela equipe do SAC. Conexão = status do serviço no RADIUS (Serviços do cliente). CPE online = o Hubsoft não marcou a CPE como fora do ar na última verificação (feita nas últimas ${cfg.cpeHoras||24}h; CPE fora do ar para de ser atualizada).</span><button class="btn sm" id="btnConn" ${connCarregando?'disabled':''}>${connCarregando?'Verificando…':'Verificar agora'}</button></div>`;
   if(connCarregando&&!CONN)return topo+`<div class="empty loading"><img src="${$('masc').src}" alt="">Consultando a conexão de ${L.length} clientes no Hubsoft…</div>`;
-  const rows=L.map(o=>({o,s:situacao(o),c:CONN&&CONN.res[o.id]})).sort((a,b)=>a.s.ord-b.s.ord||pd(a.o.cad)-pd(b.o.cad));
-  $('cConn').textContent=rows.filter(r=>r.s.k==='ambos').length;
+  // só entram as OS em que o serviço está conectado OU a CPE está online
+  const todas=L.map(o=>({o,s:situacao(o),c:CONN&&CONN.res[o.id]}));
+  const rows=todas.filter(r=>['ambos','conn','cpe'].includes(r.s.k)).sort((a,b)=>a.s.ord-b.s.ord||pd(a.o.cad)-pd(b.o.cad));
+  const fora=todas.length-rows.length;
+  $('cConn').textContent=rows.length;
+  if(!rows.length)return topo+`<div class="empty">Nenhuma OS de sem conexão com o serviço conectado ou a CPE online.${fora?` As outras ${fora} OS de sem conexão estão com o serviço desconectado e a CPE offline ou sem CPE.`:''}</div>`;
   lastRows=[['OS','ID do cliente','Código do cliente','Cliente','Conexão do serviço','Conectado há','Conectado desde','CPE','CPE verificada há','Serial da CPE','Login','OS cadastrada','Aberta por','Técnico']];
-  return topo+tabela(['OS','Cliente','Conexão do serviço','CPE','OS cadastrada','Aberta por','Técnico'],rows.map(({o,s,c})=>{
+  return topo+(fora?`<div class="row muted" style="border-bottom:1px solid #EEF0F3">${rows.length} OS com o serviço conectado ou a CPE online. ${fora} OS de sem conexão ficaram de fora por estarem com o serviço desconectado e a CPE offline ou sem CPE.</div>`:'')+tabela(['OS','Cliente','Conexão do serviço','CPE','OS cadastrada','Aberta por','Técnico'],rows.map(({o,s,c})=>{
     const agora=Date.now(),cd=c&&c.conectadoDesde?new Date(c.conectadoDesde):null,cv=c&&c.cpe&&c.cpe.visto?new Date(c.cpe.visto):null;
     const conTxt=!c||c.erro?'':c.conectado===true?`<span class="tag r">Conectado</span><div><b>há ${durTxt(agora-cd)}</b></div><div class="muted">desde ${fd(cd)}${cd&&cd>pd(o.cad)?' · conectou depois da abertura da OS':''}</div>`:c.conectado===false?`<span class="tag g">Desconectado</span>${c.desconectadoEm?`<div class="muted">desde ${fd(new Date(c.desconectadoEm))}</div>`:''}`:'<span class="tag n">Sem registro</span>';
     const cpeTxt=!c||c.erro?'':!c.cpe||c.cpe.semCpe?'<span class="tag n">Sem CPE vinculada</span>':`<span class="tag ${s.cpeOn?'r':'g'}">${s.cpeOn?'Online':'Offline'}</span><div><b>verificada há ${durTxt(agora-cv)}</b></div><div class="muted">${esc(c.cpe.serial)}</div>`;
