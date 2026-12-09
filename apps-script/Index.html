@@ -168,7 +168,7 @@ const FIELDS={
   trocaModem:['Troca de modem?','troca de modem, troca modem','sim ou não'],
   tamanho:['Tamanho','tamanho, metragem','metragem do cabo (com número)']
 };
-let cfg={sac:[],tipos:{},diasAberta:7,horasDup:48,diasDup:30,sin:{},cpeHoras:24};
+let cfg={sac:[],tipos:{},diasAberta:7,horasDup:48,diasDup:30,sin:{},cpeHoras:24,connDias:3};
 let CONN=null,connCarregando=false,connSoSac=false;
 let ALL=[],loaded=false,view='todas',lastRows=[];
 const F={at:'',tipo:'',st:'',tec:'',de:'',ate:'',q:''};
@@ -350,6 +350,7 @@ function renderCfg(){
       `<div class="f"><span class="lbl">Abertas há mais de (dias)</span><input class="inp" type="number" min="1" id="rDias" value="${cfg.diasAberta}"></div>`+
       `<div class="f"><span class="lbl">Duplicada se o intervalo for menor que (horas)</span><input class="inp" type="number" min="1" id="rHoras" value="${cfg.horasDup}"></div>`+
       `<div class="f"><span class="lbl">Procurar duplicadas nos últimos (dias)</span><input class="inp" type="number" min="1" id="rDup" value="${cfg.diasDup}"></div>`+
+      `<div class="f"><span class="lbl">Sem conexão × online: só OS abertas nos últimos (dias)</span><input class="inp" type="number" min="1" id="rConnDias" value="${cfg.connDias||3}"></div>`+
       `<div class="f"><span class="lbl">CPE conta como online se o Hubsoft a verificou nas últimas (horas)</span><input class="inp" type="number" min="1" id="rCpe" value="${cfg.cpeHoras||24}"></div></div>`+
       cab('Palavras aceitas em cada campo','separe por vírgula')+tabela(['Campo','Palavras'],Object.entries(FIELDS).map(([k,v])=>`<tr><td class="nw">${v[0]}</td><td><input class="inp" style="width:100%" data-sin="${k}" value="${esc(cfg.sin[k]??v[1])}"></td></tr>`).join(''))+
       cab('Templates','protocolo é obrigatório; com 4 itens ou mais, precisa de 80% certos; com menos, todos')+tabela(['Template','#Itens','Itens'],Object.values(TPLS).map(t=>`<tr><td class="nw">${t.n}</td><td class="num">${t.f.length}</td><td>${t.f.map(f=>FIELDS[f][0]).join(', ')}</td></tr>`).join(''))+cab('O que conta como preenchido')+tabela(['Item','Regra'],Object.values(FIELDS).map(f=>`<tr><td class="nw">${f[0]}</td><td>${f[2]}</td></tr>`).join(''));
@@ -359,7 +360,7 @@ function renderCfg(){
 
 /* ---------- sem conexão × online ---------- */
 const durTxt=ms=>{if(!(ms>=0))return '';const m=Math.floor(ms/6e4),d=Math.floor(m/1440),h=Math.floor(m%1440/60),mi=m%60;return (d?d+'d ':'')+(d||h?h+'h ':'')+mi+'min'};
-const listaConn=()=>filtrar(base()).filter(o=>tplOf(o.tipo)==='semconexao');
+const listaConn=()=>{const lim=Date.now()-(cfg.connDias||3)*864e5;return filtrar(base()).filter(o=>tplOf(o.tipo)==='semconexao'&&pd(o.cad)>=lim)};
 function situacao(o){const c=CONN&&CONN.res[o.id];if(!c)return{k:'?',n:'Ainda não verificado',c:'n',ord:5};if(c.erro)return{k:'erro',n:c.erro,c:'n',ord:4};
   const cpeOn=c.cpe&&c.cpe.visto?(c.cpe.online===false?false:(Date.now()-new Date(c.cpe.visto))<=(cfg.cpeHoras||24)*36e5):null;
   const on=c.conectado===true;
@@ -378,7 +379,7 @@ function renderConn(){
   const L=listaConn();
   if(!CONN&&!connCarregando){setTimeout(carregarConn,0)}
   const topo=`<div class="ch"><h3>OS de sem conexão com o cliente conectado ou a CPE online</h3><span class="muted">${CONN?'verificado '+fd(new Date(CONN.em)):''}</span></div>`+
-    `<div class="row" style="border-bottom:1px solid #EEF0F3"><span class="muted" style="flex:1">Só OS abertas pela equipe do SAC. Conexão = status do serviço no RADIUS (Serviços do cliente). CPE online = na última verificação do Hubsoft (nas últimas ${cfg.cpeHoras||24}h) a CPE respondeu com leitura de sinal; CPE fora do ar é verificada, mas fica sem leitura.</span><button class="btn sm" id="btnConn" ${connCarregando?'disabled':''}>${connCarregando?'Verificando…':'Verificar agora'}</button></div>`;
+    `<div class="row" style="border-bottom:1px solid #EEF0F3"><span class="muted" style="flex:1">Só OS abertas pela equipe do SAC nos últimos ${cfg.connDias||3} dias. Conexão = status do serviço no RADIUS (Serviços do cliente). CPE online = na última verificação do Hubsoft (nas últimas ${cfg.cpeHoras||24}h) a CPE respondeu com leitura de sinal; CPE fora do ar é verificada, mas fica sem leitura.</span><button class="btn sm" id="btnConn" ${connCarregando?'disabled':''}>${connCarregando?'Verificando…':'Verificar agora'}</button></div>`;
   if(connCarregando&&!CONN)return topo+`<div class="empty loading"><img src="${$('masc').src}" alt="">Consultando a conexão de ${L.length} clientes no Hubsoft…</div>`;
   // só entram as OS em que o serviço está conectado OU a CPE está online
   const todas=L.map(o=>({o,s:situacao(o),c:CONN&&CONN.res[o.id]}));
@@ -467,7 +468,7 @@ document.addEventListener('change',e=>{const t=e.target;
   else if(t.id==='rDias'){cfg.diasAberta=Math.max(1,+t.value||7);save()}
   else if(t.id==='rHoras'){cfg.horasDup=Math.max(1,+t.value||48);save()}
   else if(t.id==='rDup'){cfg.diasDup=Math.max(1,+t.value||30);save()}
-  else if(t.id==='rCpe'){cfg.cpeHoras=Math.max(1,+t.value||24);save()}
+  else if(t.id==='rCpe'){cfg.cpeHoras=Math.max(1,+t.value||24);save()}else if(t.id==='rConnDias'){cfg.connDias=Math.max(1,+t.value||3);CONN=null;save()}
   else if(t.id==='connSac'){connSoSac=t.checked;render()}
   else if(t.id==='fAt'){F.at=t.value;render()}else if(t.id==='fTipo'){F.tipo=t.value;render()}
   else if(t.id==='fSt'){F.st=t.value;render()}else if(t.id==='fTec'){F.tec=t.value;render()}
