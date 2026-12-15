@@ -150,7 +150,9 @@ const TPLS={
   troca:{n:'Troca de equipamento',f:['protocolo','localizacao','contato','equipamento','outroEquip','linhaTel','motivo']},
   voip:{n:'Reconfiguração VoIP',f:['protocolo','contato','motivo']},
   cabo:{n:'Entrega de cabo de rede',f:['protocolo','localizacao','contato','tamanho','motivo']},
-  reparo:{n:'Reparo / readequação',f:['protocolo','localizacao','contato','descricao']}
+  reparo:{n:'Reparo / readequação',f:['protocolo','localizacao','contato','descricao']},
+  endereco:{n:'Mudança de endereço',f:['protocolo','antigoEnd','novoEnd','antigoLogin','novoLogin','taxa','pagamento','metragem','localizacao','contato','contrato']},
+  titularidade:{n:'Troca de titularidade',f:['antigoTitular','plano','contrato','protocolo','motivo']}
 };
 const FIELDS={
   protocolo:['Protocolo','protocolo','obrigatório: protocolo de atendimento do UpChat'],
@@ -166,7 +168,16 @@ const FIELDS={
   valor:['Valor cobrado','valor','preenchido'],
   pagamento:['Forma de pagamento','pagamento','preenchido'],
   trocaModem:['Troca de modem?','troca de modem, troca modem','sim ou não'],
-  tamanho:['Tamanho','tamanho, metragem','metragem do cabo (com número)']
+  tamanho:['Tamanho','tamanho','metragem do cabo (com número)'],
+  antigoEnd:['Antigo endereço','antigo endereco, endereco antigo','preenchido'],
+  novoEnd:['Novo endereço','novo endereco, endereco novo','preenchido'],
+  antigoLogin:['Antigo login','antigo login, login antigo','preenchido'],
+  novoLogin:['Novo login','novo login, login novo','preenchido'],
+  taxa:['Taxa de mudança','taxa','preenchido'],
+  metragem:['Metragem drop (OZMAP)','metragem drop, drop, ozmap','metragem com número'],
+  contrato:['Contrato','contrato','preenchido; com opções, uma marcada com X'],
+  antigoTitular:['Antigo titular','antigo titular, titular antigo','preenchido'],
+  plano:['Plano','plano','preenchido']
 };
 let cfg={sac:[],tipos:{},diasAberta:7,horasDup:48,diasDup:30,sin:{},cpeHoras:24,connDias:3};
 let CONN=null,connCarregando=false,connSoSac=false;
@@ -210,6 +221,8 @@ function guess(t){t=norm(t);
   if(/cabo/.test(t))return 'cabo';
   if(/troca/.test(t)&&/equip|modem|onu|ont|roteador/.test(t))return 'troca';
   if(/reparo|readequa/.test(t))return 'reparo';
+  if(/titularidade/.test(t))return 'titularidade';
+  if(/mudanca/.test(t)&&/endereco/.test(t))return 'endereco';
   return '';}
 const tplOf=t=>t in cfg.tipos?cfg.tipos[t]:guess(t);
 const vazio=v=>!String(v||'').replace(/[\s\-–—_.:|()\[\]?]/g,'');
@@ -236,7 +249,9 @@ const VALIDA={
     const tit=new Set(norm(o.tipo).split(/[^a-z0-9]+/));return w.filter(x=>!PARADAS.has(x)&&!tit.has(x)).length>=2||'só repete o título'},
   linhaTel:v=>/\b(sim|nao|s|n)\b/.test(norm(v))||'responder sim ou não',
   trocaModem:v=>/\b(sim|nao|s|n)\b/.test(norm(v))||'responder sim ou não',
-  tamanho:v=>/\d/.test(v)||'sem a metragem'
+  tamanho:v=>/\d/.test(v)||'sem a metragem',
+  metragem:v=>/\d/.test(v)||'sem a metragem',
+  contrato:v=>!/\(/.test(v)||/\(\s*x\s*\)/i.test(v)||'nenhuma opção marcada com X'
 };
 function checkTpl(o){
   const k=tplOf(o.tipo);if(!k||!TPLS[k])return null;
