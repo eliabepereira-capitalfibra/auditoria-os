@@ -288,12 +288,16 @@ function testarConexao() {
 // o vencimento mais antigo e o status de cada serviço (suspenso_debito = bloqueado).
 function verificarFinanceiro(codigos) {
   const prazo = Date.now() + 4 * 60 * 1000, out = {};
-  const cods = [...new Set((codigos || []).map(String).filter(Boolean))];
+  const todos = [...new Set((codigos || []).map(String).filter(Boolean))];
+  // guarda o resultado de cada cliente por 30 min: a consulta de faturas do Hubsoft é lenta (~1 s por cliente)
+  const cache = CacheService.getScriptCache(), hit = cache.getAll(todos.map(c => 'fin_' + c)) || {};
+  todos.forEach(c => { const v = hit['fin_' + c]; if (v) try { out[c] = JSON.parse(v); } catch (e) {} });
+  const cods = todos.filter(c => !out[c]);
   const ontem = ymd_(new Date(Date.now() - 864e5));
   const r = fetchAll_(cods.map(c => req_('/api/v1/integracao/cliente/financeiro', {
     busca: 'codigo_cliente', termo_busca: c, apenas_pendente: 'sim', data_fim: ontem, limit: 50 })), prazo);
   const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
-  let falt = 0;
+  let falt = 0; const novos = {};
   r.forEach((x, i) => {
     const cod = cods[i];
     if (!x || x.__erro) { falt++; out[cod] = { erro: (x && x.__erro) || 'não consultado' }; return; }
@@ -310,7 +314,9 @@ function verificarFinanceiro(codigos) {
     });
     const bloqueado = Object.values(servicos).some(v => /^suspenso_(debito|parcialmente)$/.test(v));
     out[cod] = { vencidas: venc, valor: Math.round(valor * 100) / 100, maisAntiga: mais ? iso_(mais) : '', servicos, bloqueado };
+    novos['fin_' + cod] = JSON.stringify(out[cod]);
   });
+  try { if (Object.keys(novos).length) cache.putAll(novos, 1800); } catch (e) {}
   return { res: out, em: iso_(new Date()), incompleto: falt > 0 };
 }
 function testarVerificarFinanceiro() { Logger.log(JSON.stringify(verificarFinanceiro(['27079', '32308']))); }

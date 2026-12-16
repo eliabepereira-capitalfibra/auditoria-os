@@ -425,28 +425,33 @@ document.addEventListener('click',e=>{if(e.target.id==='btnConn')carregarConn();
 /* ---------- pagamento atrasado (todas as OS abertas) ---------- */
 const brl=v=>(+v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 function carregarFin(){
+  // consulta em lotes de 60 clientes (cada lote ~1 min no Hubsoft), mostrando o resultado aos poucos
   if(finCarregando)return;const cods=[...new Set(ALL.map(o=>String(o.cliCod||'')).filter(Boolean))];
-  if(!cods.length){FIN={res:{},em:new Date().toISOString()};render();return}
-  finCarregando=true;render();
-  google.script.run.withSuccessHandler(d=>{finCarregando=false;FIN=d;render();if(d.incompleto)st('Alguns clientes não puderam ser consultados a tempo. Clique em Verificar de novo.',true)})
-    .withFailureHandler(e=>{finCarregando=false;st('Falha ao consultar o financeiro: '+(e&&e.message||e),true);render()})
-    .verificarFinanceiro(cods);
+  FIN={res:{},em:new Date().toISOString(),total:cods.length,feitos:0};if(!cods.length){render();return}
+  finCarregando=true;render();let i=0,falhou=false;
+  const prox=()=>{if(i>=cods.length){finCarregando=false;FIN.em=new Date().toISOString();render();if(falhou)st('Alguns clientes não puderam ser consultados a tempo. Clique em Verificar agora de novo.',true);return}
+    const lote=cods.slice(i,i+60);i+=60;
+    google.script.run.withSuccessHandler(d=>{Object.assign(FIN.res,d.res||{});FIN.feitos=Math.min(i,cods.length);if(d.incompleto)falhou=true;render();prox()})
+      .withFailureHandler(e=>{falhou=true;FIN.feitos=Math.min(i,cods.length);st('Falha ao consultar o financeiro: '+(e&&e.message||e),true);prox()})
+      .verificarFinanceiro(lote)};
+  prox();
 }
 function finSit(o){const f=FIN&&FIN.res[String(o.cliCod)];if(!f||f.erro||!f.vencidas)return null;
-  const st=(o.servId&&f.servicos[o.servId])||'';const bloq=/^suspenso_(debito|parcialmente)$/.test(st)||(!o.servId&&f.bloqueado);
+  const st=(o.servId&&f.servicos[o.servId])||'';const bloq=st?/^suspenso_(debito|parcialmente)$/.test(st):!!f.bloqueado;
   return{bloq,f,st}}
 function renderFin(){
   if(!FIN&&!finCarregando)setTimeout(carregarFin,0);
   const L=filtrar(ALL);
   const topo=`<div class="ch"><h3>OS abertas de clientes com pagamento atrasado</h3><span class="muted">${FIN?'verificado '+fd(new Date(FIN.em)):''}</span></div>`+
     `<div class="row" style="border-bottom:1px solid #EEF0F3"><span class="muted" style="flex:1">Todas as OS abertas, de qualquer pessoa. <span class="tag y">Amarelo</span> fatura vencida e em aberto. <span class="tag r">Vermelho</span> serviço bloqueado por débito (suspenso por débito ou parcialmente).</span><button class="btn sm" id="btnFin" ${finCarregando?'disabled':''}>${finCarregando?'Consultando…':'Verificar agora'}</button></div>`;
-  if(finCarregando&&!FIN)return topo+`<div class="empty loading"><img src="${$('masc').src}" alt="">Consultando as faturas de ${new Set(L.map(o=>o.cliCod)).size} clientes no Hubsoft…</div>`;
+  const prog=finCarregando&&FIN?`<div class="row muted" style="border-bottom:1px solid #EEF0F3">Consultando as faturas no Hubsoft: ${FIN.feitos} de ${FIN.total} clientes (leva cerca de 1 min a cada 60 clientes; depois fica guardado por 30 min). A lista vai sendo preenchida.</div>`:'';
+  if(finCarregando&&FIN&&!FIN.feitos)return topo+prog+`<div class="empty loading"><img src="${$('masc').src}" alt="">Consultando as faturas de ${FIN.total} clientes no Hubsoft…</div>`;
   const rows=L.map(o=>({o,s:finSit(o)})).filter(r=>r.s).sort((a,b)=>(b.s.bloq-a.s.bloq)||(new Date(a.s.f.maisAntiga)-new Date(b.s.f.maisAntiga)));
   $('cFin').textContent=rows.length;
-  if(!rows.length)return topo+'<div class="empty">Nenhuma OS aberta de cliente com pagamento atrasado.</div>';
+  if(!rows.length)return topo+prog+'<div class="empty">Nenhuma OS aberta de cliente com pagamento atrasado'+(finCarregando?' até agora':'')+'.</div>';
   const nb=rows.filter(r=>r.s.bloq).length;
   lastRows=[['OS','Tipo','ID do cliente','Código do cliente','Cliente','Situação','Faturas vencidas','Valor vencido','Vencimento mais antigo','Status do serviço','Status da OS','Cadastrada','Aberta por','Técnico']];
-  return topo+`<div class="row muted" style="border-bottom:1px solid #EEF0F3">${rows.length} OS de clientes com fatura vencida · ${nb} com o serviço bloqueado.</div>`+
+  return topo+prog+`<div class="row muted" style="border-bottom:1px solid #EEF0F3">${rows.length} OS de clientes com fatura vencida · ${nb} com o serviço bloqueado.</div>`+
     tabela(['OS','Tipo','Cliente','Financeiro','Status da OS','Cadastrada','Aberta por','Técnico'],rows.map(({o,s})=>{
       const f=s.f,va=new Date(f.maisAntiga),dias=Math.floor((Date.now()-va)/864e5);
       const stTxt=(s.st||'').replace(/_/g,' ');
