@@ -284,42 +284,59 @@ function testarConexao() {
 
 /* teste da aba Sem conexão × online (rode no editor): cliente 37708, serviço 43657 */
 /* ---------------- financeiro: faturas vencidas e bloqueio ---------------- */
-// Recebe códigos de cliente. Devolve, por cliente: quantas faturas vencidas e em aberto, o valor,
-// o vencimento mais antigo e o status de cada serviço (suspenso_debito = bloqueado).
+// Lê de uma vez a lista de faturas em aberto já vencidas (financeiro/fatura, paginada, de clientes ativos,
+// vencidas nos últimos 12 meses) e devolve, para os clientes pedidos: quantas faturas vencidas, o valor,
+// o vencimento mais antigo e o status de cada serviço. Serviço "Suspenso..." por débito = bloqueado.
 function verificarFinanceiro(codigos) {
-  const prazo = Date.now() + 4 * 60 * 1000, out = {};
-  const todos = [...new Set((codigos || []).map(String).filter(Boolean))];
-  // guarda o resultado de cada cliente por 30 min: a consulta de faturas do Hubsoft é lenta (~1 s por cliente)
-  const cache = CacheService.getScriptCache(), hit = cache.getAll(todos.map(c => 'fin_' + c)) || {};
-  todos.forEach(c => { const v = hit['fin_' + c]; if (v) try { out[c] = JSON.parse(v); } catch (e) {} });
-  const cods = todos.filter(c => !out[c]);
-  const ontem = ymd_(new Date(Date.now() - 864e5));
-  const r = fetchAll_(cods.map(c => req_('/api/v1/integracao/cliente/financeiro', {
-    busca: 'codigo_cliente', termo_busca: c, apenas_pendente: 'sim', data_fim: ontem, limit: 50 })), prazo);
+  const prazo = Date.now() + 4.5 * 60 * 1000;
+  const quero = new Set((codigos || []).map(String).filter(Boolean));
+  const q = p => req_('/api/v1/integracao/financeiro/fatura', {
+    pagina: p, itens_por_pagina: 500, apenas_em_aberto: 'sim', tipo_data: 'data_vencimento',
+    status_cadastro_cliente: 'ativo',
+    data_inicio: ymd_(new Date(Date.now() - 365 * 864e5)), data_fim: ymd_(new Date(Date.now() - 864e5)) });
   const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
-  let falt = 0; const novos = {};
-  r.forEach((x, i) => {
-    const cod = cods[i];
-    if (!x || x.__erro) { falt++; out[cod] = { erro: (x && x.__erro) || 'não consultado' }; return; }
-    let venc = 0, valor = 0, mais = null; const servicos = {};
-    (x.faturas || []).forEach(f => {
-      const s = f.cliente && f.cliente.servico;
-      if (s && s.id_cliente_servico) servicos[s.id_cliente_servico] = s.status_prefixo || '';
-      if (f.quitado) return;
-      const m = String(f.data_vencimento || '').match(/(\d{2})\/(\d{2})\/(\d{4})/);
-      if (!m) return;
-      const d = new Date(+m[3], m[2] - 1, +m[1]);
-      if (d >= hoje) return;
-      venc++; valor += +f.valor || 0; if (!mais || d < mais) mais = d;
+  const acc = {}; let falt = false, total = 0;
+  const ler = r => {
+    if (!r || r.__erro) { falt = true; return; }
+    (r.faturas || []).forEach(f => {
+      const cod = String(f.cliente && f.cliente.codigo_cliente || '');
+      if (!quero.has(cod) || f.quitado || f.data_pagamento) return;
+      const d = pd_(f.data_vencimento); if (!d || d >= hoje) return;
+      const a = acc[cod] || (acc[cod] = { vencidas: 0, valor: 0, maisAntiga: null, servicos: {} });
+      a.vencidas++; a.valor += +f.valor || 0; if (!a.maisAntiga || d < a.maisAntiga) a.maisAntiga = d;
+      const sv = f.servico || {}, sid = f.id_cliente_servico || sv.id_cliente_servico;
+      if (sid) a.servicos[sid] = statusServ_(sv.servico_status || sv.status || '');
     });
-    const bloqueado = Object.values(servicos).some(v => /^suspenso_(debito|parcialmente)$/.test(v));
-    out[cod] = { vencidas: venc, valor: Math.round(valor * 100) / 100, maisAntiga: mais ? iso_(mais) : '', servicos, bloqueado };
-    novos['fin_' + cod] = JSON.stringify(out[cod]);
+  };
+  const p0 = fetchAll_([q(0)], prazo)[0]; ler(p0);
+  const ult = p0 && p0.paginacao ? +p0.paginacao.ultima_pagina || 0 : 0;
+  for (let p = 1; p <= ult; p += 6) {                       // 6 páginas por vez para não estourar a memória
+    if (Date.now() > prazo) { falt = true; break; }
+    const pags = []; for (let k = p; k <= Math.min(ult, p + 5); k++) pags.push(q(k));
+    fetchAll_(pags, prazo).forEach(ler);
+  }
+  const out = {};
+  quero.forEach(c => {
+    const a = acc[c];
+    out[c] = a ? { vencidas: a.vencidas, valor: Math.round(a.valor * 100) / 100, maisAntiga: iso_(a.maisAntiga), servicos: a.servicos,
+      bloqueado: Object.values(a.servicos).some(v => /^suspenso_(debito|parcialmente)$/.test(v)) } : { vencidas: 0 };
   });
-  try { if (Object.keys(novos).length) cache.putAll(novos, 1800); } catch (e) {}
-  return { res: out, em: iso_(new Date()), incompleto: falt > 0 };
+  return { res: out, em: iso_(new Date()), incompleto: falt, paginas: ult + 1 };
 }
-function testarVerificarFinanceiro() { Logger.log(JSON.stringify(verificarFinanceiro(['27079', '32308']))); }
+/** "Suspenso por Débito" → suspenso_debito, "Suspenso Parcialmente" → suspenso_parcialmente, etc. */
+function statusServ_(t) {
+  const n = String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  if (/^[a-z_]+$/.test(n) && n.indexOf('_') > 0) return n;
+  if (/suspens/.test(n) && /parcial/.test(n)) return 'suspenso_parcialmente';
+  if (/suspens/.test(n) && /debito/.test(n)) return 'suspenso_debito';
+  if (/suspens/.test(n) && /pedido|solicita/.test(n)) return 'suspenso_pedido_cliente';
+  if (/habilitado|ativo/.test(n)) return 'servico_habilitado';
+  return n.replace(/\s+/g, '_');
+}
+function testarVerificarFinanceiro() {
+  const t0 = Date.now(), r = verificarFinanceiro(['11785', '27079', '32308', '8520']);
+  Logger.log((Date.now() - t0) + ' ms ' + JSON.stringify(r));
+}
 
 function testarVerificarConexoes() {
   Logger.log(JSON.stringify(verificarConexoes([{ id: 1, cliCod: '37708', servId: '43657' }])));
