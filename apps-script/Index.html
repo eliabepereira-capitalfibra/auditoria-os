@@ -155,7 +155,7 @@ const TPLS={
   titularidade:{n:'Troca de titularidade',f:['antigoTitular','plano','contrato','protocolo','motivo']}
 };
 const FIELDS={
-  protocolo:['Protocolo','protocolo','obrigatório: protocolo de atendimento do UpChat'],
+  protocolo:['Protocolo','protocolo','obrigatório: protocolo do UpChat, ou LOJA VENEZA / LOJA CEDRO (EUCALIPTOS) no atendimento na loja, ou LIGAÇÃO'],
   localizacao:['Localização no mapa','localizacao, mapa, coordenada','latitude e longitude válidas ou link do Google Maps'],
   contato:['Contato','contato, telefone, celular, whatsapp','ao menos 2 números de telefone'],
   descricao:['Descrição do problema','descricao, problema, relato','mais de 3 palavras, sem só repetir o título'],
@@ -242,7 +242,11 @@ function coordOk(t){const re=/(-?\d{1,2}[.,]\d{3,})[\s,;]+(-?\d{1,3}[.,]\d{3,})/
 const telefones=t=>(String(t).replace(/(\d)[\s.\-()]+(?=\d)/g,'$1').match(/\d{8,13}/g)||[]).length;
 const PARADAS=new Set('cliente clientes esta estao o a os as de da do das dos e no na em com que relata informa informou relatou sem conexao falta los instabilidade problema'.split(' '));
 const VALIDA={
-  protocolo:v=>/\d{10,}/.test(v.replace(/[\s.\-]/g,''))||'sem número de protocolo',
+  // aceita o número do UpChat, "LOJA VENEZA"/"LOJA CEDRO"/"LOJA EUCALIPTOS" (atendimento na loja) e "LIGAÇÃO" (ligações ainda não geram protocolo)
+  protocolo:v=>{const n=norm(v);if(/\d{10,}/.test(v.replace(/[\s.\-]/g,'')))return true;
+    if(/\bligac/.test(n))return true;
+    if(/\bloja\b/.test(n))return /veneza|cedro|eucalipto/.test(n)||'informar a loja (Veneza ou Cedro/Eucaliptos)';
+    return 'sem número de protocolo, LOJA ou LIGAÇÃO'},
   localizacao:v=>MAPS.test(v)||coordOk(v)||'sem link do Maps ou coordenadas válidas',
   contato:v=>telefones(v)>=2||'menos de 2 números',
   descricao:(v,o)=>{const w=norm(v).split(/[^a-z0-9]+/).filter(x=>x.length>1);if(w.length<=3)return 'com 3 palavras ou menos';
