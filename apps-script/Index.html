@@ -425,7 +425,8 @@ document.addEventListener('click',e=>{if(e.target.id==='btnConn')carregarConn();
 /* ---------- pagamento atrasado (todas as OS abertas) ---------- */
 const brl=v=>(+v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 // aba Pagamento atrasado: OS abertas pelo SAC ou de tipos com template (qualquer data)
-const finEscopo=o=>doSac(o)||!!tplOf(o.tipo);
+// ENZEN TELECOM LTDA (ID 10521) é cadastro interno da Capital Fibra: fica fora
+const finEscopo=o=>(doSac(o)||!!tplOf(o.tipo))&&String(o.cliId)!=='10521'&&!/enzen telecom/i.test(o.cliNome||'');
 function carregarFin(){
   // uma consulta só: o servidor lê a lista de faturas vencidas do Hubsoft e cruza com os clientes das OS
   if(finCarregando)return;const cods=[...new Set(ALL.filter(finEscopo).map(o=>String(o.cliCod||'')).filter(Boolean))];
