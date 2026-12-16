@@ -283,6 +283,38 @@ function testarConexao() {
 }
 
 /* teste da aba Sem conexão × online (rode no editor): cliente 37708, serviço 43657 */
+/* ---------------- financeiro: faturas vencidas e bloqueio ---------------- */
+// Recebe códigos de cliente. Devolve, por cliente: quantas faturas vencidas e em aberto, o valor,
+// o vencimento mais antigo e o status de cada serviço (suspenso_debito = bloqueado).
+function verificarFinanceiro(codigos) {
+  const prazo = Date.now() + 4 * 60 * 1000, out = {};
+  const cods = [...new Set((codigos || []).map(String).filter(Boolean))];
+  const ontem = ymd_(new Date(Date.now() - 864e5));
+  const r = fetchAll_(cods.map(c => req_('/api/v1/integracao/cliente/financeiro', {
+    busca: 'codigo_cliente', termo_busca: c, apenas_pendente: 'sim', data_fim: ontem, limit: 50 })), prazo);
+  const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+  let falt = 0;
+  r.forEach((x, i) => {
+    const cod = cods[i];
+    if (!x || x.__erro) { falt++; out[cod] = { erro: (x && x.__erro) || 'não consultado' }; return; }
+    let venc = 0, valor = 0, mais = null; const servicos = {};
+    (x.faturas || []).forEach(f => {
+      const s = f.cliente && f.cliente.servico;
+      if (s && s.id_cliente_servico) servicos[s.id_cliente_servico] = s.status_prefixo || '';
+      if (f.quitado) return;
+      const m = String(f.data_vencimento || '').match(/(\d{2})\/(\d{2})\/(\d{4})/);
+      if (!m) return;
+      const d = new Date(+m[3], m[2] - 1, +m[1]);
+      if (d >= hoje) return;
+      venc++; valor += +f.valor || 0; if (!mais || d < mais) mais = d;
+    });
+    const bloqueado = Object.values(servicos).some(v => /^suspenso_(debito|parcialmente)$/.test(v));
+    out[cod] = { vencidas: venc, valor: Math.round(valor * 100) / 100, maisAntiga: mais ? iso_(mais) : '', servicos, bloqueado };
+  });
+  return { res: out, em: iso_(new Date()), incompleto: falt > 0 };
+}
+function testarVerificarFinanceiro() { Logger.log(JSON.stringify(verificarFinanceiro(['27079', '32308']))); }
+
 function testarVerificarConexoes() {
   Logger.log(JSON.stringify(verificarConexoes([{ id: 1, cliCod: '37708', servId: '43657' }])));
 }

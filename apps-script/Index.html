@@ -63,6 +63,7 @@ tr.grp td{background:#FAF8FC;font-weight:700;color:#4B2A73}
 .num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .nw{white-space:nowrap}
 .tag{display:inline-block;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:600;margin:1px 3px 1px 0;white-space:nowrap}
+tr.finY td{background:#FFFBEA}tr.finR td{background:#FDF0EE}body.dim tr.finY td{background:#433C26}body.dim tr.finR td{background:#4A2C2C}
 .tag.o{background:#FFF1EA;color:#9A3412}.tag.r{background:#FDE7E4;color:#B42318}.tag.y{background:#FEF6D8;color:#8A5A00}.tag.n{background:#EEF0F3;color:#4B5563}.tag.g{background:#EEF7E3;color:#2F5A0E}.tag.p{background:#F1ECF7;color:#4B2A73}
 details summary{cursor:pointer;color:#6D4199;font-size:12px}
 pre.d{white-space:pre-wrap;font:12px/1.45 ui-monospace,Menlo,monospace;margin:6px 0 0;padding:8px;background:#F6F5F3;border-radius:8px;max-height:220px;overflow:auto}
@@ -111,6 +112,7 @@ body.dim .lbl,body.dim .ch h3{color:#D9D1E6}body.dim .tag.p{background:#4B3D5E;c
     <button class="tab" data-v="old">Abertas há muito tempo<span class="n" id="cOld">–</span></button>
     <button class="tab" data-v="tec">Técnico é do SAC<span class="n" id="cTec">–</span></button>
     <button class="tab" data-v="conn">Sem conexão × online<span class="n" id="cConn">–</span></button>
+    <button class="tab" data-v="fin">Pagamento atrasado<span class="n" id="cFin">–</span></button>
     <span class="gap"></span>
     <button class="tab" data-v="tipos">Tipos de OS</button>
     <button class="tab" data-v="equipe">Equipe SAC</button>
@@ -138,7 +140,7 @@ body.dim .lbl,body.dim .ch h3{color:#D9D1E6}body.dim .tag.p{background:#4B3D5E;c
     </div>
     <div id="view"></div>
   </section>
-  <p class="muted" style="margin:0 0 24px">Mostra só as OS abertas pelas pessoas ativas na aba Equipe SAC. Os dados vêm da API do Hubsoft e ficam guardados por 10 minutos.</p>
+  <p class="muted" style="margin:0 0 24px">Mostra as OS abertas pelas pessoas ativas na aba Equipe SAC e, de qualquer pessoa, as OS dos tipos com template abertas nas últimas horas definidas em Regras (padrão 48h). A aba Pagamento atrasado mostra todas as OS abertas. Os dados vêm da API do Hubsoft e ficam guardados por 10 minutos.</p>
 </main>
 
 <script>
@@ -179,8 +181,8 @@ const FIELDS={
   antigoTitular:['Antigo titular','antigo titular, titular antigo','preenchido'],
   plano:['Plano','plano','preenchido']
 };
-let cfg={sac:[],tipos:{},diasAberta:7,horasDup:48,diasDup:30,sin:{},cpeHoras:24,connDias:3};
-let CONN=null,connCarregando=false,connSoSac=false;
+let cfg={sac:[],tipos:{},diasAberta:7,horasDup:48,diasDup:30,sin:{},cpeHoras:24,connDias:3,tplHoras:48};
+let CONN=null,connCarregando=false,connSoSac=false,FIN=null,finCarregando=false;
 let ALL=[],loaded=false,view='todas',lastRows=[];
 const F={at:'',tipo:'',st:'',tec:'',de:'',ate:'',q:''};
 
@@ -270,7 +272,9 @@ function checkTpl(o){
   return{k,miss,ok,n,pct,fail,loc:MAPS.test(txt)||coordOk(txt)};}
 
 /* ---------- filtros ---------- */
-function base(){return ALL.filter(doSac)}
+// OS do SAC + OS de qualquer pessoa cujo tipo tem template, abertas nas últimas cfg.tplHoras (padrão 48h)
+function base(){const lim=Date.now()-(cfg.tplHoras||48)*3600e3;return ALL.filter(o=>doSac(o)||(tplOf(o.tipo)&&pd(o.cad)>=lim))}
+const quem=o=>membro(o.abertoPor)||o.abertoPor||'';
 function filtrar(L){
   const de=F.de?new Date(F.de+'T00:00:00'):null,ate=F.ate?new Date(F.ate+'T23:59:59'):null,q=norm(F.q);
   return L.filter(o=>{
@@ -323,26 +327,27 @@ function render(){
   document.querySelector('.kpi[data-v=dup]').classList.toggle('alert',D.length>0);
   let h='';
   if(view==='conn'){h=renderConn();}
+  else if(view==='fin'){h=renderFin();}
   else if(view==='todas'){
     lastRows=[['OS','Tipo','ID do cliente','Código do cliente','Cliente','Status','Cadastrada','Aberta por','Técnico']];
-    h=cab('Todas as OS abertas pelo SAC',`${L.length} OS`)+tabela(['OS','Tipo','Cliente','Status','Cadastrada','Aberta por','Técnico'],L.slice().sort((a,b)=>pd(b.cad)-pd(a.cad)).map(o=>{lastRows.push([o.numero,o.tipo,o.cliId,o.cliCod,o.cliNome,o.status,fd(pd(o.cad)),membro(o.abertoPor),o.tecnicos.join(', ')]);
-      return `<tr data-r="${lastRows.length-1}">${osTd(o)}${cliTd(o)}<td>${esc(o.status)}</td><td class="nw">${fd(pd(o.cad))}</td><td>${esc(membro(o.abertoPor))}</td><td>${tecs(o)}</td></tr>`}).join(''));
+    h=cab('Todas as OS do painel',`${L.length} OS · SAC + tipos com template das últimas ${cfg.tplHoras||48}h`)+tabela(['OS','Tipo','Cliente','Status','Cadastrada','Aberta por','Técnico'],L.slice().sort((a,b)=>pd(b.cad)-pd(a.cad)).map(o=>{lastRows.push([o.numero,o.tipo,o.cliId,o.cliCod,o.cliNome,o.status,fd(pd(o.cad)),quem(o),o.tecnicos.join(', ')]);
+      return `<tr data-r="${lastRows.length-1}">${osTd(o)}${cliTd(o)}<td>${esc(o.status)}</td><td class="nw">${fd(pd(o.cad))}</td><td>${esc(quem(o))}</td><td>${tecs(o)}</td></tr>`}).join(''));
   }else if(view==='dup'){
     lastRows=[['ID do cliente','Código do cliente','Cliente','OS','Tipo','Cadastrada','Aberta por','Status']];
-    h=cab('Clientes com 2 ou mais OS em menos de '+cfg.horasDup+'h',`cadastradas nos últimos ${cfg.diasDup} dias`)+tabela(['OS','Tipo','Status','Cadastrada','Aberta por','Técnico'],D.map(g=>`<tr class="grp"><td colspan="6">${esc(g.nome)} · ${esc(cliIds(g.o))} <span class="tag o">${g.os.length} OS · ${g.h<1?Math.round(g.h*60)+' min':g.h.toFixed(1)+' h'} entre elas</span></td></tr>`+g.os.map(o=>{lastRows.push([g.o.cliId,g.o.cliCod,g.nome,o.numero,o.tipo,fd(pd(o.cad)),membro(o.abertoPor),o.status]);
-      return `<tr data-r="${lastRows.length-1}">${osTd(o)}<td>${esc(o.status)}</td><td class="nw">${fd(pd(o.cad))}</td><td>${esc(membro(o.abertoPor))}</td><td>${tecs(o)}</td></tr>`}).join('')).join(''));
+    h=cab('Clientes com 2 ou mais OS em menos de '+cfg.horasDup+'h',`cadastradas nos últimos ${cfg.diasDup} dias`)+tabela(['OS','Tipo','Status','Cadastrada','Aberta por','Técnico'],D.map(g=>`<tr class="grp"><td colspan="6">${esc(g.nome)} · ${esc(cliIds(g.o))} <span class="tag o">${g.os.length} OS · ${g.h<1?Math.round(g.h*60)+' min':g.h.toFixed(1)+' h'} entre elas</span></td></tr>`+g.os.map(o=>{lastRows.push([g.o.cliId,g.o.cliCod,g.nome,o.numero,o.tipo,fd(pd(o.cad)),quem(o),o.status]);
+      return `<tr data-r="${lastRows.length-1}">${osTd(o)}<td>${esc(o.status)}</td><td class="nw">${fd(pd(o.cad))}</td><td>${esc(quem(o))}</td><td>${tecs(o)}</td></tr>`}).join('')).join(''));
   }else if(view==='tpl'){
     lastRows=[['OS','Tipo','ID do cliente','Código do cliente','Cliente','Template','Itens certos','Problemas','Cadastrada','Aberta por']];
-    h=cab('OS fora do template','confere a Descrição do serviço; protocolo é obrigatório; templates com 4 itens ou mais precisam de 80% dos itens certos, os menores de todos')+tabela(['OS','Tipo','Cliente','O que está errado','Cadastrada','Aberta por'],T.map(({o,c})=>{lastRows.push([o.numero,o.tipo,o.cliId,o.cliCod,o.cliNome,TPLS[c.k].n,`${c.ok}/${c.n} (${c.pct}%)`,c.miss.join('; '),fd(pd(o.cad)),membro(o.abertoPor)]);
-      return `<tr data-r="${lastRows.length-1}">${osTd(o)}${cliTd(o)}<td><div class="muted" style="margin-bottom:3px">${esc(TPLS[c.k].n)} · ${c.ok}/${c.n} itens certos (${c.pct}%)</div>${c.miss.map(m=>`<span class="tag o">${esc(m)}</span>`).join('')}${desc(o)}</td><td class="nw">${fd(pd(o.cad))}</td><td>${esc(membro(o.abertoPor))}</td></tr>`}).join(''));
+    h=cab('OS fora do template','confere a Descrição do serviço; protocolo é obrigatório; templates com 4 itens ou mais precisam de 80% dos itens certos, os menores de todos')+tabela(['OS','Tipo','Cliente','O que está errado','Cadastrada','Aberta por'],T.map(({o,c})=>{lastRows.push([o.numero,o.tipo,o.cliId,o.cliCod,o.cliNome,TPLS[c.k].n,`${c.ok}/${c.n} (${c.pct}%)`,c.miss.join('; '),fd(pd(o.cad)),quem(o)]);
+      return `<tr data-r="${lastRows.length-1}">${osTd(o)}${cliTd(o)}<td><div class="muted" style="margin-bottom:3px">${esc(TPLS[c.k].n)} · ${c.ok}/${c.n} itens certos (${c.pct}%)</div>${c.miss.map(m=>`<span class="tag o">${esc(m)}</span>`).join('')}${desc(o)}</td><td class="nw">${fd(pd(o.cad))}</td><td>${esc(quem(o))}</td></tr>`}).join(''));
   }else if(view==='old'){
     lastRows=[['OS','Tipo','ID do cliente','Código do cliente','Cliente','Status','Cadastrada','Dias aberta','Aberta por','Técnico']];
     h=cab(`OS abertas há mais de ${cfg.diasAberta} dias`,'mais antigas primeiro')+tabela(['OS','Tipo','Cliente','Status','#Dias','Cadastrada','Aberta por','Técnico'],O.map(o=>{const d=Math.floor((Date.now()-pd(o.cad))/864e5);lastRows.push([o.numero,o.tipo,o.cliId,o.cliCod,o.cliNome,o.status,fd(pd(o.cad)),d,membro(o.abertoPor),o.tecnicos.join(', ')]);
-      return `<tr data-r="${lastRows.length-1}">${osTd(o)}${cliTd(o)}<td>${esc(o.status)}</td><td class="num"><b>${d}</b></td><td class="nw">${fd(pd(o.cad))}</td><td>${esc(membro(o.abertoPor))}</td><td>${tecs(o)}</td></tr>`}).join(''));
+      return `<tr data-r="${lastRows.length-1}">${osTd(o)}${cliTd(o)}<td>${esc(o.status)}</td><td class="num"><b>${d}</b></td><td class="nw">${fd(pd(o.cad))}</td><td>${esc(quem(o))}</td><td>${tecs(o)}</td></tr>`}).join(''));
   }else if(view==='tec'){
     lastRows=[['OS','Tipo','ID do cliente','Código do cliente','Cliente','Técnico','Status','Cadastrada','Aberta por']];
-    h=cab('OS com atendente do SAC como técnico')+tabela(['OS','Tipo','Cliente','Técnico','Status','Cadastrada','Aberta por'],C.map(o=>{lastRows.push([o.numero,o.tipo,o.cliId,o.cliCod,o.cliNome,o.tecnicos.join(', '),o.status,fd(pd(o.cad)),membro(o.abertoPor)]);
-      return `<tr data-r="${lastRows.length-1}">${osTd(o)}${cliTd(o)}<td><span class="tag p">${tecs(o)}</span></td><td>${esc(o.status)}</td><td class="nw">${fd(pd(o.cad))}</td><td>${esc(membro(o.abertoPor))}</td></tr>`}).join(''));
+    h=cab('OS com atendente do SAC como técnico')+tabela(['OS','Tipo','Cliente','Técnico','Status','Cadastrada','Aberta por'],C.map(o=>{lastRows.push([o.numero,o.tipo,o.cliId,o.cliCod,o.cliNome,o.tecnicos.join(', '),o.status,fd(pd(o.cad)),quem(o)]);
+      return `<tr data-r="${lastRows.length-1}">${osTd(o)}${cliTd(o)}<td><span class="tag p">${tecs(o)}</span></td><td>${esc(o.status)}</td><td class="nw">${fd(pd(o.cad))}</td><td>${esc(quem(o))}</td></tr>`}).join(''));
   }
   $('view').innerHTML=h;
   enhance();
@@ -369,6 +374,7 @@ function renderCfg(){
       `<div class="f"><span class="lbl">Abertas há mais de (dias)</span><input class="inp" type="number" min="1" id="rDias" value="${cfg.diasAberta}"></div>`+
       `<div class="f"><span class="lbl">Duplicada se o intervalo for menor que (horas)</span><input class="inp" type="number" min="1" id="rHoras" value="${cfg.horasDup}"></div>`+
       `<div class="f"><span class="lbl">Procurar duplicadas nos últimos (dias)</span><input class="inp" type="number" min="1" id="rDup" value="${cfg.diasDup}"></div>`+
+      `<div class="f"><span class="lbl">OS de qualquer pessoa, dos tipos com template: abertas nas últimas (horas)</span><input class="inp" type="number" min="1" id="rTplHoras" value="${cfg.tplHoras||48}"></div>`+
       `<div class="f"><span class="lbl">Sem conexão × online: só OS abertas nos últimos (dias)</span><input class="inp" type="number" min="1" id="rConnDias" value="${cfg.connDias||3}"></div>`+
       `<div class="f"><span class="lbl">CPE conta como online se o Hubsoft a verificou nas últimas (horas)</span><input class="inp" type="number" min="1" id="rCpe" value="${cfg.cpeHoras||24}"></div></div>`+
       cab('Palavras aceitas em cada campo','separe por vírgula')+tabela(['Campo','Palavras'],Object.entries(FIELDS).map(([k,v])=>`<tr><td class="nw">${v[0]}</td><td><input class="inp" style="width:100%" data-sin="${k}" value="${esc(cfg.sin[k]??v[1])}"></td></tr>`).join(''))+
@@ -398,7 +404,7 @@ function renderConn(){
   const L=listaConn();
   if(!CONN&&!connCarregando){setTimeout(carregarConn,0)}
   const topo=`<div class="ch"><h3>OS de sem conexão com o cliente conectado ou a CPE online</h3><span class="muted">${CONN?'verificado '+fd(new Date(CONN.em)):''}</span></div>`+
-    `<div class="row" style="border-bottom:1px solid #EEF0F3"><span class="muted" style="flex:1">Só OS abertas pela equipe do SAC nos últimos ${cfg.connDias||3} dias. Conexão = status do serviço no RADIUS (Serviços do cliente). CPE online = na última verificação do Hubsoft (nas últimas ${cfg.cpeHoras||24}h) a CPE respondeu com leitura de sinal; CPE fora do ar é verificada, mas fica sem leitura.</span><button class="btn sm" id="btnConn" ${connCarregando?'disabled':''}>${connCarregando?'Verificando…':'Verificar agora'}</button></div>`;
+    `<div class="row" style="border-bottom:1px solid #EEF0F3"><span class="muted" style="flex:1">OS do painel (SAC e tipos com template) abertas nos últimos ${cfg.connDias||3} dias. Conexão = status do serviço no RADIUS (Serviços do cliente). CPE online = na última verificação do Hubsoft (nas últimas ${cfg.cpeHoras||24}h) a CPE respondeu com leitura de sinal; CPE fora do ar é verificada, mas fica sem leitura.</span><button class="btn sm" id="btnConn" ${connCarregando?'disabled':''}>${connCarregando?'Verificando…':'Verificar agora'}</button></div>`;
   if(connCarregando&&!CONN)return topo+`<div class="empty loading"><img src="${$('masc').src}" alt="">Consultando a conexão de ${L.length} clientes no Hubsoft…</div>`;
   // só entram as OS em que o serviço está conectado OU a CPE está online
   const todas=L.map(o=>({o,s:situacao(o),c:CONN&&CONN.res[o.id]}));
@@ -414,7 +420,39 @@ function renderConn(){
     lastRows.push([o.numero,o.cliId,o.cliCod,o.cliNome,c&&c.conectado===true?'Conectado':c&&c.conectado===false?'Desconectado':'',c&&c.conectado&&cd?durTxt(agora-cd):'',cd?fd(cd):'',c&&c.cpe&&!c.cpe.semCpe?(s.cpeOn?'Online':'Offline'):'Sem CPE',cv?durTxt(agora-cv):'',c&&c.cpe&&c.cpe.serial||'',c&&c.login||'',fd(pd(o.cad)),o.abertoPor,o.tecnicos.join(', ')]);
     return `<tr data-r="${lastRows.length-1}"><td class="nw"><b>${esc(o.numero)}</b></td>${cliTd(o)}<td>${conTxt}${c&&c.login?`<div class="muted">${esc(c.login)}</div>`:''}</td><td>${cpeTxt}</td><td class="nw">${fd(pd(o.cad))}</td><td>${esc(o.abertoPor)}</td><td>${o.tecnicos.length?tecs(o):'<span class="muted">Sem técnico</span>'}</td></tr>`}).join(''));
 }
-document.addEventListener('click',e=>{if(e.target.id==='btnConn')carregarConn()});
+document.addEventListener('click',e=>{if(e.target.id==='btnConn')carregarConn();if(e.target.id==='btnFin')carregarFin()});
+
+/* ---------- pagamento atrasado (todas as OS abertas) ---------- */
+const brl=v=>(+v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+function carregarFin(){
+  if(finCarregando)return;const cods=[...new Set(ALL.map(o=>String(o.cliCod||'')).filter(Boolean))];
+  if(!cods.length){FIN={res:{},em:new Date().toISOString()};render();return}
+  finCarregando=true;render();
+  google.script.run.withSuccessHandler(d=>{finCarregando=false;FIN=d;render();if(d.incompleto)st('Alguns clientes não puderam ser consultados a tempo. Clique em Verificar de novo.',true)})
+    .withFailureHandler(e=>{finCarregando=false;st('Falha ao consultar o financeiro: '+(e&&e.message||e),true);render()})
+    .verificarFinanceiro(cods);
+}
+function finSit(o){const f=FIN&&FIN.res[String(o.cliCod)];if(!f||f.erro||!f.vencidas)return null;
+  const st=(o.servId&&f.servicos[o.servId])||'';const bloq=/^suspenso_(debito|parcialmente)$/.test(st)||(!o.servId&&f.bloqueado);
+  return{bloq,f,st}}
+function renderFin(){
+  if(!FIN&&!finCarregando)setTimeout(carregarFin,0);
+  const L=filtrar(ALL);
+  const topo=`<div class="ch"><h3>OS abertas de clientes com pagamento atrasado</h3><span class="muted">${FIN?'verificado '+fd(new Date(FIN.em)):''}</span></div>`+
+    `<div class="row" style="border-bottom:1px solid #EEF0F3"><span class="muted" style="flex:1">Todas as OS abertas, de qualquer pessoa. <span class="tag y">Amarelo</span> fatura vencida e em aberto. <span class="tag r">Vermelho</span> serviço bloqueado por débito (suspenso por débito ou parcialmente).</span><button class="btn sm" id="btnFin" ${finCarregando?'disabled':''}>${finCarregando?'Consultando…':'Verificar agora'}</button></div>`;
+  if(finCarregando&&!FIN)return topo+`<div class="empty loading"><img src="${$('masc').src}" alt="">Consultando as faturas de ${new Set(L.map(o=>o.cliCod)).size} clientes no Hubsoft…</div>`;
+  const rows=L.map(o=>({o,s:finSit(o)})).filter(r=>r.s).sort((a,b)=>(b.s.bloq-a.s.bloq)||(new Date(a.s.f.maisAntiga)-new Date(b.s.f.maisAntiga)));
+  $('cFin').textContent=rows.length;
+  if(!rows.length)return topo+'<div class="empty">Nenhuma OS aberta de cliente com pagamento atrasado.</div>';
+  const nb=rows.filter(r=>r.s.bloq).length;
+  lastRows=[['OS','Tipo','ID do cliente','Código do cliente','Cliente','Situação','Faturas vencidas','Valor vencido','Vencimento mais antigo','Status do serviço','Status da OS','Cadastrada','Aberta por','Técnico']];
+  return topo+`<div class="row muted" style="border-bottom:1px solid #EEF0F3">${rows.length} OS de clientes com fatura vencida · ${nb} com o serviço bloqueado.</div>`+
+    tabela(['OS','Tipo','Cliente','Financeiro','Status da OS','Cadastrada','Aberta por','Técnico'],rows.map(({o,s})=>{
+      const f=s.f,va=new Date(f.maisAntiga),dias=Math.floor((Date.now()-va)/864e5);
+      const stTxt=(s.st||'').replace(/_/g,' ');
+      lastRows.push([o.numero,o.tipo,o.cliId,o.cliCod,o.cliNome,s.bloq?'Bloqueado':'Pagamento atrasado',f.vencidas,brl(f.valor),va.toLocaleDateString('pt-BR'),stTxt,o.status,fd(pd(o.cad)),quem(o),o.tecnicos.join(', ')]);
+      return `<tr class="${s.bloq?'finR':'finY'}" data-r="${lastRows.length-1}">${osTd(o)}${cliTd(o)}<td><span class="tag ${s.bloq?'r':'y'}">${s.bloq?'Bloqueado':'Pagamento atrasado'}</span><div><b>${f.vencidas} fatura${f.vencidas>1?'s':''} vencida${f.vencidas>1?'s':''} · ${brl(f.valor)}</b></div><div class="muted">mais antiga venceu em ${va.toLocaleDateString('pt-BR')} (há ${dias} dia${dias===1?'':'s'})${stTxt?' · serviço: '+esc(stTxt):''}</div></td><td>${esc(o.status)}</td><td class="nw">${fd(pd(o.cad))}</td><td>${esc(quem(o))}</td><td>${o.tecnicos.length?tecs(o):'<span class="muted">Sem técnico</span>'}</td></tr>`}).join(''));
+}
 
 /* ---------- ordenar e filtrar por coluna ---------- */
 const COL={};let copyRows=null,cfT;
@@ -487,7 +525,7 @@ document.addEventListener('change',e=>{const t=e.target;
   else if(t.id==='rDias'){cfg.diasAberta=Math.max(1,+t.value||7);save()}
   else if(t.id==='rHoras'){cfg.horasDup=Math.max(1,+t.value||48);save()}
   else if(t.id==='rDup'){cfg.diasDup=Math.max(1,+t.value||30);save()}
-  else if(t.id==='rCpe'){cfg.cpeHoras=Math.max(1,+t.value||24);save()}else if(t.id==='rConnDias'){cfg.connDias=Math.max(1,+t.value||3);CONN=null;save()}
+  else if(t.id==='rCpe'){cfg.cpeHoras=Math.max(1,+t.value||24);save()}else if(t.id==='rConnDias'){cfg.connDias=Math.max(1,+t.value||3);CONN=null;save()}else if(t.id==='rTplHoras'){cfg.tplHoras=Math.max(1,+t.value||48);CONN=null;save()}
   else if(t.id==='connSac'){connSoSac=t.checked;render()}
   else if(t.id==='fAt'){F.at=t.value;render()}else if(t.id==='fTipo'){F.tipo=t.value;render()}
   else if(t.id==='fSt'){F.st=t.value;render()}else if(t.id==='fTec'){F.tec=t.value;render()}
