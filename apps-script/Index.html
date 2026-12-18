@@ -158,7 +158,7 @@ const TPLS={
 };
 const FIELDS={
   protocolo:['Protocolo','protocolo','obrigatório: protocolo do UpChat, ou LOJA VENEZA / LOJA CEDRO (EUCALIPTOS) no atendimento na loja, ou LIGAÇÃO'],
-  localizacao:['Localização no mapa','localizacao, mapa, coordenada','latitude e longitude válidas ou link do Google Maps'],
+  localizacao:['Localização no mapa','localizacao, mapa, coordenada','coordenadas (latitude e longitude) ou link de localização do Google (maps.app.goo.gl ou share.google)'],
   contato:['Contato','contato, telefone, celular, whatsapp','ao menos 2 números de telefone'],
   descricao:['Descrição do problema','descricao, problema, relato','mais de 3 palavras, sem só repetir o título'],
   motivo:['Motivo','motivo','preenchido'],
@@ -238,7 +238,7 @@ function fieldVal(lines,keys,every){
       if(nx&&!(j>=0&&every.some(k=>nl.includes(k))))v=nx;}
     return vazio(v)?null:v;}
   return undefined;}
-const MAPS=/(https?:\/\/)?(maps\.app\.goo\.gl\/[A-Za-z0-9]+|goo\.gl\/maps\/[A-Za-z0-9]+|(www\.)?google\.[a-z.]+\/maps[^\s]*|maps\.google\.[a-z.]+[^\s]*)/i;
+const MAPS=/(https?:\/\/)?(share\.google\/[A-Za-z0-9]+|g\.co\/kgs\/[A-Za-z0-9]+|maps\.app\.goo\.gl\/[A-Za-z0-9]+|goo\.gl\/maps\/[A-Za-z0-9]+|(www\.)?google\.[a-z.]+\/maps[^\s]*|maps\.google\.[a-z.]+[^\s]*)/i;
 function coordOk(t){const re=/(-?\d{1,2}[.,]\d{3,})[\s,;]+(-?\d{1,3}[.,]\d{3,})/g;let m;
   while((m=re.exec(t))){const a=+m[1].replace(',','.'),b=+m[2].replace(',','.');if(a>=-34&&a<=6&&b>=-74&&b<=-32)return true}return false}
 const telefones=t=>(String(t).replace(/(\d)[\s.\-()]+(?=\d)/g,'$1').match(/\d{8,13}/g)||[]).length;
