@@ -149,11 +149,11 @@ const TPLS={
   semconexao:{n:'Sem conexão',f:['protocolo','localizacao','contato','descricao']},
   instabilidade:{n:'Instabilidade',f:['protocolo','localizacao','contato','descricao']},
   comodo:{n:'Mudança de cômodo',f:['protocolo','localizacao','retirado','instalado','valor','pagamento','trocaModem']},
-  troca:{n:'Troca de equipamento',f:['protocolo','localizacao','contato','equipamento','outroEquip','linhaTel','motivo']},
+  troca:{n:'Troca de equipamento',f:['protocolo','login','localizacao','contato','equipamento','outroEquip','linhaTel','motivo']},
   voip:{n:'Reconfiguração VoIP',f:['protocolo','contato','motivo']},
   cabo:{n:'Entrega de cabo de rede',f:['protocolo','localizacao','contato','tamanho','motivo']},
   reparo:{n:'Reparo / readequação',f:['protocolo','localizacao','contato','descricao']},
-  endereco:{n:'Mudança de endereço',f:['protocolo','antigoEnd','novoEnd','antigoLogin','novoLogin','taxa','pagamento','metragem','localizacao','contato','contrato']},
+  endereco:{n:'Mudança de endereço',f:['protocolo','antigoEnd','novoEnd','login','taxa','pagamento','metragem','localizacao','contato','contrato']},
   titularidade:{n:'Troca de titularidade',f:['antigoTitular','plano','contrato','protocolo','motivo']}
 };
 const FIELDS={
@@ -173,6 +173,7 @@ const FIELDS={
   tamanho:['Tamanho','tamanho','metragem do cabo (com número)'],
   antigoEnd:['Antigo endereço','antigo endereco, endereco antigo','preenchido'],
   novoEnd:['Novo endereço','novo endereco, endereco novo','preenchido'],
+  login:['Login de autenticação / PPPoE','login, ppoe, pppoe, auten','preenchido'],
   antigoLogin:['Antigo login','antigo login, login antigo','preenchido'],
   novoLogin:['Novo login','novo login, login novo','preenchido'],
   taxa:['Taxa de mudança','taxa','preenchido'],
