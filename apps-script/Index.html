@@ -160,7 +160,7 @@ const FIELDS={
   protocolo:['Protocolo','protocolo','obrigatório: protocolo do UpChat, ou LOJA VENEZA / LOJA CEDRO (EUCALIPTOS) no atendimento na loja, ou LIGAÇÃO'],
   localizacao:['Localização no mapa','localizacao, mapa, coordenada','coordenadas (latitude e longitude) ou link de localização do Google (maps.app.goo.gl ou share.google)'],
   contato:['Contato','contato, telefone, celular, whatsapp','ao menos 2 números de telefone'],
-  descricao:['Descrição do problema','descricao, problema, relato','mais de 3 palavras, sem só repetir o título'],
+  descricao:['Descrição do problema','descricao, problema, relato','mais de 3 palavras (ou termo técnico, ex.: MODEM EM LOS); OBS e linhas seguintes contam'],
   motivo:['Motivo','motivo','preenchido'],
   equipamento:['Equipamento atual','equipamento atual, modem atual','modelo do modem (ex.: Huawei V5)'],
   outroEquip:['Possui outro equipamento?','outro equipamento, possui outro','mikrotik, roteador, mesh, repetidor, switch ou não'],
@@ -243,6 +243,15 @@ function coordOk(t){const re=/(-?\d{1,2}[.,]\d{3,})[\s,;]+(-?\d{1,3}[.,]\d{3,})/
   while((m=re.exec(t))){const a=+m[1].replace(',','.'),b=+m[2].replace(',','.');if(a>=-34&&a<=6&&b>=-74&&b<=-32)return true}return false}
 const telefones=t=>(String(t).replace(/(\d)[\s.\-()]+(?=\d)/g,'$1').match(/\d{8,13}/g)||[]).length;
 const PARADAS=new Set('cliente clientes esta estao o a os as de da do das dos e no na em com que relata informa informou relatou sem conexao falta los instabilidade problema'.split(' '));
+const TECNICO=/\b(los|pon|onu|ont|modem|roteador|router|wifi|wi fi|luz|led|vermelh|piscando|apagad|deslig|sinal|atenuac|fibra|drop|cabo|conector|rompid|queimad|reset|porta|cto|caixa|alarme|dbm)/;
+/* junta ao valor do campo as linhas seguintes (OBS, detalhes) até o próximo item do modelo */
+function descMais(lines,keys,every,v){
+  for(let i=0;i<lines.length;i++){const L=lines[i],m=L.match(/[:?]/);if(!m)continue;
+    const lab=norm(L.slice(0,m.index).replace(/[^\p{L}\p{N}\s]/gu,' '));if(!keys.some(k=>lab.includes(k)))continue;
+    const ext=[];for(let j=i+1;j<lines.length;j++){const n=lines[j],q=n.search(/[:?]/),nl=q>=0?norm(n.slice(0,q).replace(/[^\p{L}\p{N}\s]/gu,' ')):'';
+      if(q>=0&&every.some(k=>nl.includes(k)))break;if(n.trim())ext.push(n.trim());}
+    return [v||'',...ext].join(' ').trim()||v;}
+  return v;}
 const VALIDA={
   // aceita o número do UpChat, "LOJA VENEZA"/"LOJA CEDRO"/"LOJA EUCALIPTOS" (atendimento na loja) e "LIGAÇÃO" (ligações ainda não geram protocolo)
   protocolo:v=>{const n=norm(v);if(/\d{10,}/.test(v.replace(/[\s.\-]/g,'')))return true;
@@ -251,7 +260,10 @@ const VALIDA={
     return 'sem número de protocolo, LOJA ou LIGAÇÃO'},
   localizacao:v=>MAPS.test(v)||coordOk(v)||'sem link do Maps ou coordenadas válidas',
   contato:v=>telefones(v)>=2||'menos de 2 números',
-  descricao:(v,o)=>{const w=norm(v).split(/[^a-z0-9]+/).filter(x=>x.length>1);if(w.length<=3)return 'com 3 palavras ou menos';
+  // vale descrição curta com termo técnico ("MODEM EM LOS"); OBS e linhas seguintes também contam (ver descMais)
+  descricao:(v,o)=>{const w=norm(v).split(/[^a-z0-9]+/).filter(x=>x.length>1);
+    if(w.length>=2&&TECNICO.test(norm(v)))return true;
+    if(w.length<=3)return 'com 3 palavras ou menos';
     const tit=new Set(norm(o.tipo).split(/[^a-z0-9]+/));return w.filter(x=>!PARADAS.has(x)&&!tit.has(x)).length>=2||'só repete o título'},
   linhaTel:v=>/\b(sim|nao|s|n)\b/.test(norm(v))||'responder sim ou não',
   trocaModem:v=>/\b(sim|nao|s|n)\b/.test(norm(v))||'responder sim ou não',
@@ -264,6 +276,7 @@ function checkTpl(o){
   const txt=o.descServ||o.desc||'',lines=txt.split(/\r?\n/),every=Object.keys(FIELDS).flatMap(kw),miss=[];let ok=0,protoOk=true;
   for(const f of TPLS[k].f){
     let v=fieldVal(lines,kw(f),every),r;
+    if(f==='descricao'&&v!==undefined)v=descMais(lines,kw(f),every,v);
     if(f==='localizacao'&&(MAPS.test(txt)||coordOk(txt.replace(/https?:\/\/\S+/g,' '))))r=true;   // vale em qualquer ponto do texto
     else if(v===undefined)r='ausente';else if(v===null)r='vazio';else r=VALIDA[f]?VALIDA[f](v,o):true;
     if(r===true)ok++;else{miss.push(FIELDS[f][0]+': '+r);if(f==='protocolo')protoOk=false}}
